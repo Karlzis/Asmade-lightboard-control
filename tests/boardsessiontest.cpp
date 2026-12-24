@@ -33,6 +33,7 @@ private slots:
     void init();
     void cleanup();
     void onPartialFailure();
+    void onLateReply();
     void onMaskedSwitch();
     void onTimeout();
     void onDisconnect();
@@ -96,6 +97,21 @@ void BoardSessionTest::onPartialFailure()
     QVERIFY(errors[1].contains("CH4") && errors[1].contains("不一致"));
     QCOMPARE(m_spyValue.at(2).last().toInt(), -1);
     QCOMPARE(m_spyValue.last().last().toInt(), 128);
+}
+
+void BoardSessionTest::onLateReply()
+{
+    m_session.setLevel(4, 100);
+    m_session.onBytes(response(3, 0));
+    QVERIFY(m_spyDone.isEmpty());
+    QCOMPARE(m_spySend.size(), 1);
+    m_session.onBytes(m_spySend.first().first().toByteArray());
+    m_session.onBytes(response(3, 100) + response(4, 100).left(2));
+    QVERIFY(m_spyDone.isEmpty());
+    m_session.onBytes(response(4, 100).mid(2));
+    QCOMPARE(m_spyDone.size(), 1);
+    QVERIFY(m_spyDone.first().first().toStringList().isEmpty());
+    QCOMPARE(m_spyValue.first().last().toInt(), 100);
 }
 
 void BoardSessionTest::onMaskedSwitch()

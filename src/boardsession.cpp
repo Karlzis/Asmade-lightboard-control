@@ -169,7 +169,7 @@ void BoardSession::sendNext()
 }
 
 /*
- * 等待完整回复，丢弃同批到达的多余字节，防止串到下一条请求。
+ * 忽略前一请求的迟到回复，不延长当前任务的超时时间。
  * @bytes：本次收到的连续字节。
  * 无返回值。
  */
@@ -179,29 +179,38 @@ void BoardSession::onBytes(const QByteArray &bytes)
         return;
     }
     m_buffer.append(bytes);
-    if(m_buffer.size()<FRAME_SIZE
-        && static_cast<uint8_t>(m_buffer.at(0))!=CHECKSUM_REJECTED){
+    while(!m_buffer.isEmpty())
+    {
+        const auto raw  = m_buffer.constData();
+        const auto data = reinterpret_cast<const uint8_t *>(raw);
+
+        if(m_buffer.size()<FRAME_SIZE && data[0]!=CHECKSUM_REJECTED){
+            return;
+        }
+
+        uint8_t value   = 0;
+        const auto size = qMin<int>(FRAME_SIZE, m_buffer.size());
+        const auto code = parseResponse(data, size, m_request, value);
+        const auto name = targetName(m_tasks.head().address);
+        const auto info = code == OK ? QString::number(value)
+                                     : errorText(code);
+
+        emit sigTrace("接收", name + " · " + info, m_buffer.left(size));
+        m_buffer.remove(0, size);
+        if(code == UNEXPECTED_RESPONSE){
+            continue;
+        }
+        m_timer.stop();
+        if(!m_buffer.isEmpty()){
+            emit sigTrace("系统", "忽略多余字节", m_buffer);
+        }
+        if(code != OK){
+            onFailure(errorText(code));
+        }else{
+            accept(value);
+        }
         return;
     }
-    m_timer.stop();
-
-    uint8_t value   = 0;
-    const auto data = reinterpret_cast<const uint8_t *>(m_buffer.constData());
-    const auto size = qMin<int>(FRAME_SIZE, m_buffer.size());
-    const auto code = parseResponse(data, size, m_request, value);
-    const auto name = targetName(m_tasks.head().address);
-
-    emit sigTrace("接收", name + " · " + (code == OK ? QString::number(value)
-                                                     : errorText(code)),
-                  m_buffer.left(size));
-    if(m_buffer.size() > size){
-        emit sigTrace("系统", "忽略多余字节", m_buffer.mid(size));
-    }
-    if(code != OK){
-        onFailure(errorText(code));
-        return;
-    }
-    accept(value);
 }
 
 /*

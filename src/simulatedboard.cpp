@@ -67,6 +67,10 @@ void SimulatedBoard::onSend(const QByteArray &bytes)
         emit sigBytes(QByteArray::fromHex("ff"));
         return;
     }
+    if(isSensor(address)){
+        emit sigFailure("设备不支持温度读取");
+        return;
+    }
     if(address == SAVE_ADDRESS){
         if(store() != 0){
             emit sigFailure("无法写入本机配置");

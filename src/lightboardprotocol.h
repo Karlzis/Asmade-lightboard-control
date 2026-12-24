@@ -26,7 +26,11 @@ enum Limit_e{
     SWITCH_ADDRESS = 0x09,
     SAVE_ADDRESS = 0x0A,
     MAX_BRIGHTNESS = 255,
-    FRAME_SIZE = 5
+    FRAME_SIZE = 5,
+    FIRST_SENSOR = 0x11,
+    SENSOR_COUNT = 4,
+    SENSOR_FRAME_SIZE = 6,
+    MAX_TENTHS = 1200
 };
 
 enum Result_e{
@@ -40,12 +44,17 @@ enum Result_e{
 };
 
 using Frame = std::array<uint8_t, FRAME_SIZE>;
+using SensorFrame = std::array<uint8_t, SENSOR_FRAME_SIZE>;
 
+bool isSensor(const int32_t &address);
+int32_t responseSize(const int32_t &address);
+int32_t buildSensorReply(const int32_t &address, const uint16_t &reading,
+                         SensorFrame &frame, const bool &isHighFirst = false);
 int32_t buildFrame(const Command_e &command, const int32_t &address,
                    const uint8_t &value, Frame &frame,
                    const bool &isHighFirst = false);
 int32_t parseResponse(const uint8_t *data, const int32_t &size,
-                      const Frame &request, uint8_t &value,
+                      const Frame &request, uint16_t &value,
                       const bool &isHighFirst = false);
 
 }

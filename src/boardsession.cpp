@@ -201,12 +201,15 @@ void BoardSession::onBytes(const QByteArray &bytes)
         const auto raw  = m_buffer.constData();
         const auto data = reinterpret_cast<const uint8_t *>(raw);
 
-        if(m_buffer.size()<FRAME_SIZE && data[0]!=CHECKSUM_REJECTED){
+        const auto length = m_buffer.size() < 2 ? FRAME_SIZE
+                                                : responseSize(data[1]);
+
+        if(m_buffer.size()<length && data[0]!=CHECKSUM_REJECTED){
             return;
         }
 
-        uint8_t value   = 0;
-        const auto size = qMin<int>(FRAME_SIZE, m_buffer.size());
+        uint16_t value  = 0;
+        const auto size = qMin(length, m_buffer.size());
         const auto code = parseResponse(data, size, m_request, value,
                                         m_options.isHighFirst);
         const auto name = targetName(m_tasks.head().address);
@@ -232,7 +235,7 @@ void BoardSession::onBytes(const QByteArray &bytes)
         if(code != OK){
             onFailure(errorText(code));
         }else{
-            accept(value);
+            accept(static_cast<uint8_t>(value));
         }
         return;
     }

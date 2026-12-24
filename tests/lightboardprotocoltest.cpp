@@ -39,7 +39,7 @@ int main()
     const Frame replyCh5     = {0x03, 0x05, 0x08, 0x83, 0x56};
     const Frame highFirst    = {0x03, 0x01, 0x00, 0x50, 0x80};
     Frame request            = {};
-    uint8_t value            = 0;
+    uint16_t value           = 0;
     int32_t failures         = 0;
     int32_t result           = 0;
 
@@ -88,5 +88,26 @@ int main()
     result = parseResponse(highFirst.data(), FRAME_SIZE, request, value, true);
     failures += checkResult(result==OK && value==0, "high first response");
 
+    const Frame sensor = {0x03, 0x11, 0x00, 0x8D, 0x90};
+    const SensorFrame sample = {0x03, 0x11, 0x08, 0x9A, 0xD7, 0xCE};
+    const SensorFrame high = {0x03, 0x11, 0x01, 0x2C, 0x28, 0x50};
+    SensorFrame reply = {};
+
+    result = buildFrame(READ_REGISTER, FIRST_SENSOR, 0, request);
+    failures += checkResult(result==OK && request==sensor, "sensor read");
+    result = buildFrame(WRITE_REGISTER, FIRST_SENSOR, 0, request);
+    failures += checkResult(result == INVALID_COMMAND, "read-only sensor");
+    result = buildSensorReply(FIRST_SENSOR, 2202, reply);
+    failures += checkResult(result==OK && reply==sample, "5V sensor reply");
+    result = parseResponse(reply.data(), SENSOR_FRAME_SIZE, sensor, value);
+    failures += checkResult(result==OK && value==2202, "raw 16-bit value");
+    result = parseResponse(reply.data(), FRAME_SIZE, sensor, value);
+    failures += checkResult(result == INVALID_LENGTH, "short sensor reply");
+    reply[3] ^= 1;
+    result = parseResponse(reply.data(), SENSOR_FRAME_SIZE, sensor, value);
+    failures += checkResult(result == INVALID_CHECKSUM, "sensor CRC");
+    result = parseResponse(high.data(), SENSOR_FRAME_SIZE, sensor, value,
+                           true);
+    failures += checkResult(result==OK && value==300, "sensor high CRC");
     return failures;
 }

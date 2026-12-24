@@ -15,23 +15,22 @@ namespace{
 enum Field_e{
     COMMAND_INDEX,
     ADDRESS_INDEX,
-    VALUE_INDEX,
-    CRC_FIRST,
-    CRC_SECOND
+    VALUE_INDEX
 };
 
 enum Checksum_e : uint16_t{
     CRC_INITIAL = 0xFFFF,
     CRC_POLYNOMIAL = 0xA001,
     LOW_BYTE_MASK = 0xFF,
-    BYTE_BITS = 8
+    BYTE_BITS = 8,
+    CRC_BYTES = 2
 };
 
-uint16_t getChecksum(const uint8_t *data)
+uint16_t getChecksum(const uint8_t *data, const int32_t &size)
 {
     uint16_t checksum = CRC_INITIAL;
 
-    for(int32_t index = 0; index < CRC_FIRST; ++index){
+    for(int32_t index = 0; index < size - CRC_BYTES; ++index){
         checksum ^= data[index];
         for(int32_t bit = 0; bit < BYTE_BITS; ++bit){
             const bool isOdd = ((checksum & 1) != 0);
@@ -46,12 +45,55 @@ uint16_t getChecksum(const uint8_t *data)
     return checksum;
 }
 
+void appendChecksum(uint8_t *data, const int32_t &size,
+                    const bool &isHighFirst)
+{
+    const auto checksum = getChecksum(data, size);
+    const auto high = static_cast<uint8_t>(checksum >> BYTE_BITS);
+    const auto low  = static_cast<uint8_t>(checksum & LOW_BYTE_MASK);
+
+    data[size - CRC_BYTES] = isHighFirst ? high : low;
+    data[size - 1] = isHighFirst ? low : high;
+}
+
+}
+
+bool isSensor(const int32_t &address)
+{
+    return address>=FIRST_SENSOR && address<FIRST_SENSOR+SENSOR_COUNT;
+}
+
+int32_t responseSize(const int32_t &address)
+{
+    return isSensor(address) ? SENSOR_FRAME_SIZE : FRAME_SIZE;
+}
+
+/*
+ * 生成温度模拟回复，数据高字节在前，与 CRC 顺序无关。
+ * @address：温度寄存器地址。
+ * @reading：未经换算的 16 位读数。
+ * @frame：生成的六字节回复。
+ * @isHighFirst：CRC 是否高字节在前。
+ * 返回：成功为 0，地址无效为负数。
+ */
+int32_t buildSensorReply(const int32_t &address, const uint16_t &reading,
+                         SensorFrame &frame, const bool &isHighFirst)
+{
+    if(!isSensor(address)){
+        return INVALID_ADDRESS;
+    }
+    frame[COMMAND_INDEX] = READ_REGISTER;
+    frame[ADDRESS_INDEX] = static_cast<uint8_t>(address);
+    frame[VALUE_INDEX] = static_cast<uint8_t>(reading >> BYTE_BITS);
+    frame[VALUE_INDEX + 1] = static_cast<uint8_t>(reading & LOW_BYTE_MASK);
+    appendChecksum(frame.data(), SENSOR_FRAME_SIZE, isHighFirst);
+    return OK;
 }
 
 /*
  * 生成寄存器请求或模拟回复，默认采用实测的低字节在前格式。
  * @command：读写命令。
- * @address：寄存器地址，范围为 1 至 10。
+ * @address：灯光寄存器或只读温度寄存器地址。
  * @value：寄存器值或读请求预留值。
  * @frame：生成的报文。
  * @isHighFirst：是否按高字节在前的顺序发送 CRC。
@@ -61,11 +103,12 @@ int32_t buildFrame(const Command_e &command, const int32_t &address,
                    const uint8_t &value, Frame &frame,
                    const bool &isHighFirst)
 {
-    if(address<FIRST_CHANNEL || address>SAVE_ADDRESS){
+    if((address<FIRST_CHANNEL || address>SAVE_ADDRESS) && !isSensor(address)){
         return INVALID_ADDRESS;
     }
     if((command!=READ_REGISTER && command!=WRITE_REGISTER)
-        || (command==READ_REGISTER && address==SAVE_ADDRESS)){
+        || (command==READ_REGISTER && address==SAVE_ADDRESS)
+        || (command==WRITE_REGISTER && isSensor(address))){
         return INVALID_COMMAND;
     }
 
@@ -73,13 +116,7 @@ int32_t buildFrame(const Command_e &command, const int32_t &address,
     frame[ADDRESS_INDEX] = static_cast<uint8_t>(address);
     frame[VALUE_INDEX]   = value;
 
-    const uint16_t checksum = getChecksum(frame.data());
-
-    const auto high = static_cast<uint8_t>(checksum >> BYTE_BITS);
-    const auto low  = static_cast<uint8_t>(checksum & LOW_BYTE_MASK);
-
-    frame[CRC_FIRST]  = isHighFirst ? high : low;
-    frame[CRC_SECOND] = isHighFirst ? low : high;
+    appendChecksum(frame.data(), FRAME_SIZE, isHighFirst);
     return OK;
 }
 
@@ -93,7 +130,7 @@ int32_t buildFrame(const Command_e &command, const int32_t &address,
  * 返回：0 表示成功，负数表示错误类型。
  */
 int32_t parseResponse(const uint8_t *data, const int32_t &size,
-                      const Frame &request, uint8_t &value,
+                      const Frame &request, uint16_t &value,
                       const bool &isHighFirst)
 {
     if(data==nullptr || size<=0){
@@ -102,7 +139,7 @@ int32_t parseResponse(const uint8_t *data, const int32_t &size,
     if(data[COMMAND_INDEX] == CHECKSUM_REJECTED){
         return BOARD_REJECTED;
     }
-    if(size != FRAME_SIZE){
+    if(size<FRAME_SIZE || size!=responseSize(data[ADDRESS_INDEX])){
         return INVALID_LENGTH;
     }
     if(data[COMMAND_INDEX]!=request[COMMAND_INDEX]
@@ -110,15 +147,18 @@ int32_t parseResponse(const uint8_t *data, const int32_t &size,
         return UNEXPECTED_RESPONSE;
     }
 
-    const auto high = data[isHighFirst ? CRC_FIRST : CRC_SECOND];
-    const auto low  = data[isHighFirst ? CRC_SECOND : CRC_FIRST];
+    const auto high = data[size - (isHighFirst ? CRC_BYTES : 1)];
+    const auto low  = data[size - (isHighFirst ? 1 : CRC_BYTES)];
     const uint16_t checksum = (high << BYTE_BITS) | low;
 
-    if(checksum != getChecksum(data)){
+    if(checksum != getChecksum(data, size)){
         return INVALID_CHECKSUM;
     }
 
     value = data[VALUE_INDEX];
+    if(size == SENSOR_FRAME_SIZE){
+        value = (value << BYTE_BITS) | data[VALUE_INDEX + 1];
+    }
     return OK;
 }
 

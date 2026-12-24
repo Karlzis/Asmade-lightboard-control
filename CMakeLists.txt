@@ -14,12 +14,19 @@ endif()
 add_library(lightboard_protocol STATIC src/lightboardprotocol.cpp)
 target_include_directories(lightboard_protocol PUBLIC src)
 
-find_package(Qt5 5.14 REQUIRED COMPONENTS Core)
+find_package(Qt5 5.14 REQUIRED COMPONENTS Core Widgets)
 set(CMAKE_AUTOMOC ON)
 add_library(board_session STATIC src/boardsession.cpp)
 target_link_libraries(board_session PUBLIC lightboard_protocol Qt5::Core)
 add_library(simulated_board STATIC src/simulatedboard.cpp)
 target_link_libraries(simulated_board PUBLIC lightboard_protocol Qt5::Core)
+
+add_library(control_panel STATIC
+    src/channelstrip.cpp src/controlpanel.cpp src/panellayout.cpp)
+target_link_libraries(control_panel PUBLIC
+    board_session simulated_board Qt5::Widgets)
+add_executable(AsmadeLightboard WIN32 src/main.cpp)
+target_link_libraries(AsmadeLightboard PRIVATE control_panel)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -36,4 +43,10 @@ if(BUILD_TESTING)
     target_link_libraries(simulated_board_test PRIVATE
         board_session simulated_board Qt5::Test)
     add_test(NAME simulated_board COMMAND simulated_board_test)
+
+    add_executable(control_panel_test tests/controlpaneltest.cpp)
+    target_link_libraries(control_panel_test PRIVATE control_panel Qt5::Test)
+    add_test(NAME control_panel COMMAND control_panel_test)
+    set_tests_properties(control_panel PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

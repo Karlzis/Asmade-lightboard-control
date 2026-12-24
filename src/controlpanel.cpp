@@ -1,0 +1,247 @@
+/**
+ * @file src/controlpanel.cpp
+ * @brief 功能：连接板卡会话，更新调光面板和通信记录。
+ * @author Codex
+ * @date 2026-12-24
+ * CopyRight (C) Asmade
+ */
+
+#include "controlpanel.h"
+#include "panelstyle.h"
+#include "simulatedboard.h"
+
+#include <QComboBox>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTextEdit>
+#include <QTime>
+#include <QVBoxLayout>
+
+using namespace LightboardProtocol;
+
+ControlPanel::ControlPanel()
+{
+    auto *root   = new QVBoxLayout(this);
+    auto *saBody = new QScrollArea;
+    auto *page   = new QWidget;
+    auto *layout = new QVBoxLayout(page);
+    auto *row    = new QHBoxLayout;
+    auto *side   = new QVBoxLayout;
+    auto *device = createDevice();
+
+    setWindowTitle("ASMADE 卓兴 · 灯光控制台");
+    setStyleSheet(panelStyle());
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    root->addWidget(createHeader());
+    root->addWidget(saBody, 1);
+    saBody->setWidgetResizable(true);
+    page->setObjectName("page");
+    layout->setContentsMargins(26, 14, 26, 14);
+    layout->setSpacing(14);
+    row->setSpacing(14);
+    side->setSpacing(14);
+    device->setFixedWidth(266);
+    side->addWidget(device, 5);
+    m_wigActions = createActions();
+    side->addWidget(m_wigActions, 4);
+    row->addLayout(side);
+    row->addWidget(createChannels(), 1);
+    layout->addLayout(row, 1);
+    layout->addWidget(createLog());
+    saBody->setWidget(page);
+    bindSession();
+    scanPorts();
+    openDevice();
+}
+
+void ControlPanel::bindSession()
+{
+    connect(m_pbScan, &QPushButton::clicked, this, [this](){
+        scanPorts();
+    });
+    connect(m_pbConnect, &QPushButton::clicked, this, [this](){
+        if(m_isConnected){
+            closeDevice();
+        }else{
+            openDevice();
+        }
+    });
+    connect(m_pbFive, &QPushButton::toggled, this, [this](bool isFive){
+        const bool isOpen = m_isConnected;
+
+        closeDevice();
+        m_isFiveVolt = isFive;
+        updateControls();
+        if(isOpen){
+            openDevice();
+        }
+    });
+    connect(m_cbPort, qOverload<int>(&QComboBox::activated),
+            this, [this](){
+        if(m_isConnected){
+            closeDevice();
+            openDevice();
+        }
+    });
+    connect(m_pbRead, &QPushButton::clicked, this, [this](){
+        m_session.readAll();
+    });
+    connect(m_pbSave, &QPushButton::clicked, this, [this](){
+        m_isSaving = true;
+        m_session.save();
+    });
+    connect(&m_session, &BoardSession::sigBusy, this, [this](bool isBusy){
+        updateControls();
+        if(isBusy){
+            showStatus("正在通信…", false);
+        }
+    });
+    connect(&m_session, &BoardSession::sigTrace, this, &ControlPanel::onTrace);
+    connect(&m_session, &BoardSession::sigValue, this, &ControlPanel::onValue);
+    connect(&m_session, &BoardSession::sigDone, this, &ControlPanel::onDone);
+}
+
+void ControlPanel::scanPorts()
+{
+    const auto selection = m_cbPort->currentText();
+
+    m_cbPort->clear();
+    m_cbPort->addItems({"COM3", "COM5", "COM8"});
+    m_cbPort->setCurrentText(selection);
+    onTrace("系统", "可用模拟串口 COM3、COM5、COM8");
+    updateControls();
+}
+
+void ControlPanel::openDevice()
+{
+    const auto port  = m_cbPort->currentText();
+    const auto model = m_isFiveVolt ? "5V" : "24V";
+
+    m_board = new SimulatedBoard(m_isFiveVolt, port, this);
+    connect(&m_session, &BoardSession::sigSend,
+            m_board, &SimulatedBoard::onSend);
+    connect(m_board, &SimulatedBoard::sigBytes,
+            &m_session, &BoardSession::onBytes);
+    connect(m_board, &SimulatedBoard::sigFailure,
+            &m_session, &BoardSession::onFailure);
+    m_isConnected = true;
+    m_unknown = (1 << SWITCH_ADDRESS) - 1;
+    onTrace("系统", QString("已连接 %1 模拟控制板 · %2 · 115200 bps")
+            .arg(model).arg(port));
+    m_session.start({m_isFiveVolt});
+}
+
+void ControlPanel::closeDevice()
+{
+    if(m_isConnected){
+        onTrace("系统", "设备已断开");
+    }
+    m_isSaving = false;
+    m_isConnected = false;
+    m_session.stop();
+    delete m_board;
+    m_board = nullptr;
+    showStatus("请连接设备", false);
+}
+
+void ControlPanel::updateControls()
+{
+    const bool isReady = m_isConnected && !m_session.isBusy();
+
+    m_lblConnection->setText(m_isConnected ? "●  已连接" : "○  未连接");
+    m_lblConnection->setStyleSheet(m_isConnected ? "color:#19805c"
+                                                 : "color:#7c8998");
+    m_pbConnect->setText(m_isConnected ? "断开连接" : "连接设备");
+    m_pbConnect->setEnabled(m_cbPort->count() > 0);
+    m_pbOn->setText(m_isFiveVolt ? "后四路开启" : "全部开启");
+    m_pbOff->setText(m_isFiveVolt ? "后四路关闭" : "全部关闭");
+    m_pbSave->setEnabled(isReady && m_unknown==0);
+    m_pbRead->setEnabled(isReady);
+    m_wigActions->setEnabled(isReady);
+    m_wigChannels->setEnabled(isReady);
+    if(!m_isConnected){
+        for(int32_t i = 0; i < CHANNEL_COUNT; ++i){
+            m_channels[i]->reset(!m_isFiveVolt || i>=CHANNEL_COUNT/2);
+        }
+    }
+}
+
+void ControlPanel::onValue(int address, int value)
+{
+    const int32_t bit = 1 << (address - FIRST_CHANNEL);
+
+    if(value < 0){
+        m_unknown |= bit;
+    }else{
+        m_unknown &= ~bit;
+    }
+    if(address == SWITCH_ADDRESS){
+        for(int32_t i = 0; i < CHANNEL_COUNT; ++i){
+            m_channels[i]->setPower(value < 0 ? -1 : ((value >> i) & 1));
+        }
+    }else{
+        m_channels[address - FIRST_CHANNEL]->setLevel(value);
+    }
+}
+
+void ControlPanel::onDone(const QStringList &errors)
+{
+    QString status = m_isSaving ? "参数已保存到本机" : "已同步";
+
+    if(!errors.isEmpty()){
+        status = errors.size() == 1 ? errors.first()
+                 : QString("%1 项未确认，请查看通信日志").arg(errors.size());
+    }else if(m_unknown != 0){
+        status = "仍有未确认项，请读取全部";
+    }
+    m_isSaving = false;
+    showStatus(status, !errors.isEmpty() || m_unknown!=0);
+    onTrace("系统", status);
+}
+
+void ControlPanel::showStatus(const QString &text, const bool &isError)
+{
+    m_lblStatus->setText(text);
+    m_lblStatus->setToolTip(text);
+    m_lblStatus->setStyleSheet(isError ? "color:#b04423" : "color:#607489");
+}
+
+/*
+ * 以文本形式记录全部收发数据，避免错误消息被当作富文本。
+ * @type：记录类别。
+ * @message：操作或错误描述。
+ * @bytes：原始报文。
+ * 无返回值。
+ */
+void ControlPanel::onTrace(const QString &type, const QString &message,
+                           const QByteArray &bytes)
+{
+    const auto time = QTime::currentTime().toString("HH:mm:ss.zzz");
+    const auto hex  = QString::fromLatin1(bytes.toHex(' ').toUpper());
+    const auto color = type == "接收" ? "#168361"
+                     : type == "发送" ? "#c05e22"
+                     : type == "错误" ? "#c53519" : "#536378";
+
+    m_teLog->append(QString("<span style='color:#74869b'>%1</span>"
+                            "　<b style='color:%2'>%3</b>　%4　"
+                            "<span style='font-family:Consolas'>%5</span>")
+                    .arg(time, color, type, message.toHtmlEscaped(), hex));
+    auto *bar = m_teLog->verticalScrollBar();
+
+    bar->setValue(bar->maximum());
+}
+
+void ControlPanel::showHelp()
+{
+    QMessageBox::information(this, "使用说明",
+        "模拟模式不访问真实串口，切换型号或端口会重新载入已保存的参数。\n\n"
+        "拖动滑块后松开提交，或输入 0～255 后回车。统一亮度仅在点击应用后生效。"
+        "5V 前四路仅调光，调至 0 可熄灭。\n\n"
+        "开关不改变亮度。确认全部通道后可点击保存参数。"
+        "如遇未确认状态，请查看通信日志并重新读取全部。\n\n"
+        "点击模拟模式可在 CH3 下一次写入时模拟超时或 CRC 错误。");
+}

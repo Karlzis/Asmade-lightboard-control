@@ -155,7 +155,7 @@ main.wrap {
     min-width: 0;
 }
 
-.side { display: grid; gap: var(--gap); grid-template-rows: auto auto; }
+.side { display: grid; gap: var(--gap); grid-template-rows: 5fr 4fr; }
 .side section {
     display: flex;
     flex-direction: column;
@@ -549,6 +549,102 @@ dialog .toolbar { padding-inline: 0; }
 dialog p { margin: 17px 0; color: #596370; line-height: 1.8; }
 dialog strong { color: var(--ink); }
 dialog .primary { width: 100%; }
+.mode-tabs { display: flex; gap: 25px; align-self: stretch; }
+.toolbar .mode-tabs button {
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 600;
+    height: 100%;
+    padding: 0 2px;
+}
+.toolbar .mode-tabs button[aria-pressed=true] {
+    box-shadow: inset 0 -3px var(--orange);
+    color: var(--accent);
+}
+.mode-tabs button[aria-pressed=false]:enabled:hover { background: transparent; color: #384556; }
+.mode-tabs .icon { width: 20px; height: 20px; }
+.sampling .line:not(:first-child) { color: #596574; font-size: 13px; }
+.sampling select { width: 106px; }
+.sampling time { color: var(--ink); font-size: 14px; }
+.sampling .status.paused { color: var(--muted); }
+.paused.status::before { background: currentColor; }
+#temperature {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: var(--pad);
+    padding: var(--pad);
+    min-height: 0;
+}
+.sensors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sensor {
+    height: auto;
+    display: block;
+    padding: 14px 16px;
+    text-align: left;
+    border-radius: 10px;
+    border-color: #e2e7ed;
+    box-shadow: none;
+}
+.sensor[aria-pressed=true] {
+    border-color: var(--sensor);
+    background: color-mix(in srgb, var(--sensor) 5%, white);
+}
+.sensor .line { gap: 8px; }
+.sensor .name { display: inline-flex; gap: 8px; align-items: center; }
+.sensor .name::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--sensor);
+}
+.sensor code { font-size: 12px; letter-spacing: 0; }
+.sensor b { display: inline-block; font-size: clamp(28px, 2.5vw, 40px); margin-top: 6px; line-height: 1.2; }
+.sensor small { font-size: 16px; color: var(--muted); margin-left: 6px; }
+.trend-head { display: flex; gap: 12px; align-items: center; }
+.trend-head h2 { font-size: 15px; }
+.trend-head span { color: var(--muted); font-size: 13px; }
+.trend-head .bare { margin-left: auto; font-size: 13px; height: 26px; }
+.trend-head .bare:disabled { opacity: 1; color: var(--muted); cursor: default; }
+.plot { flex: 1; min-height: 164px; position: relative; margin: 0 15px 24px 31px; }
+.plot svg { position: absolute; width: 100%; height: 100%; overflow: visible; }
+.axis-y, .axis-x {
+    position: absolute;
+    white-space: nowrap;
+    color: #677788;
+    font: 12px/1.3 "Segoe UI", sans-serif;
+}
+.axis-y { right: calc(100% + 10px); transform: translateY(-50%); }
+.axis-x { top: calc(100% + 9px); transform: translateX(-50%); }
+.plot-message {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    background: #ffffffcf;
+}
+.plot path { transition: opacity .2s; }
+@media (max-width: 1100px) {
+    .sensor { padding: 12px 10px; }
+    .sensors { gap: 7px; }
+}
+@media (max-width: 700px) {
+    .sensors { grid-template-columns: repeat(2, 1fr); }
+    .mixer .toolbar { flex-wrap: wrap; padding-block: 7px; }
+    .mode-tabs { gap: 16px; }
+    .mixer .toolbar .mode-tabs button { min-height: 38px; font-size: 14px; }
+    .mixer .toolbar .actions { margin-left: auto; }
+    .trend-head { gap: 7px; }
+    .trend-head span, .trend-head .bare { font-size: 12px; }
+    .axis-x:nth-child(odd) { display: none; }
+    .trend-head .bare:disabled { display: none; }
+}
 @media (max-height: 894px) and (min-width: 981px) {
     :root {
         --head: 60px;
@@ -678,6 +774,10 @@ dialog .primary { width: 100%; }
         <path d="M9 17c0-3.8-4-4.2-4-9a7 7 0 0 1 14 0c0 4.8-4 5.2-4 9Z"/>
         <path d="M9.5 20h5m-4 2.5h3"/>
     </symbol>
+    <symbol id="thermometer" viewBox="0 0 24 24">
+        <path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 9v8M18 6h3m-3 4h2"/>
+        <circle cx="12" cy="18" r="1.5"/>
+    </symbol>
     <symbol id="terminal" viewBox="0 0 24 24">
         <rect x="2.5" y="4" width="19" height="16" rx="3"/>
         <path d="m7 9 3 3-3 3m6 0h4"/>
@@ -726,8 +826,8 @@ dialog .primary { width: 100%; }
             <div class="field">
                 <span class="field-label" id="modelLabel">控制板型号</span>
                 <div class="boards" role="group" aria-labelledby="modelLabel">
-                    <button data-model="5V" aria-pressed="false">5V</button>
-                    <button data-model="24V" aria-pressed="true">24V</button>
+                    <button data-model="5V" aria-pressed="true">5V</button>
+                    <button data-model="24V" aria-pressed="false">24V</button>
                 </div>
             </div>
             <div class="field">
@@ -747,7 +847,7 @@ dialog .primary { width: 100%; }
                 <svg class="icon"><use href="#power"/></svg><span>断开连接</span>
             </button>
         </section>
-        <section class="card batch">
+        <section class="card batch" id="batch">
             <div class="line">
                 <h2><svg class="icon"><use href="#bolt"/></svg>快捷操作</h2>
                 <span class="quick-caption" id="switchScope"></span>
@@ -765,17 +865,60 @@ dialog .primary { width: 100%; }
             </div>
             <button class="soft" id="apply">应用到全部通道</button>
         </section>
+        <section class="card sampling" id="sampling" hidden>
+            <div class="line">
+                <h2><svg class="icon"><use href="#thermometer"/></svg>温度采集</h2>
+                <span class="status" id="sampleState" role="status"></span>
+            </div>
+            <div class="line">
+                <label for="period">采样间隔</label>
+                <div class="port-select" style="flex:none">
+                    <select id="period">
+                        <option value="1">1 秒</option>
+                        <option value="2">2 秒</option>
+                        <option value="5">5 秒</option>
+                    </select>
+                    <svg class="icon"><use href="#down"/></svg>
+                </div>
+            </div>
+            <div class="line">上次更新<time id="sampleTime">--:--:--</time></div>
+            <button id="pause" class="soft">暂停采集</button>
+        </section>
     </aside>
 
     <section class="mixer card">
         <div class="toolbar">
-            <h2><svg class="icon"><use href="#sliders"/></svg>通道调光</h2>
-            <div class="actions">
+            <h2 id="lightTitle" hidden><svg class="icon"><use href="#sliders"/></svg>通道调光</h2>
+            <div class="mode-tabs" id="modes" role="group" aria-label="面板切换">
+                <button id="lightMode" aria-pressed="true" aria-controls="channels batch">
+                    <svg class="icon"><use href="#sliders"/></svg>通道调光
+                </button>
+                <button id="tempMode" aria-pressed="false" aria-controls="temperature sampling">
+                    <svg class="icon"><use href="#thermometer"/></svg>温度监控
+                </button>
+            </div>
+            <div class="actions" id="lightActions">
                 <button id="read"><svg class="icon"><use href="#refresh"/></svg>读取全部</button>
                 <button class="primary" id="save"><svg class="icon"><use href="#saveIcon"/></svg>保存参数</button>
             </div>
+            <div class="actions" id="tempActions" hidden>
+                <button id="refreshTemp"><svg class="icon"><use href="#refresh"/></svg>立即读取</button>
+            </div>
         </div>
         <div class="channel-grid" id="channels"></div>
+        <div id="temperature" hidden>
+            <div class="sensors" id="sensors" role="group" aria-label="选择要突出的温度曲线"></div>
+            <div class="trend-head">
+                <h2>温度趋势</h2><span>最近 60 秒 · °C</span>
+                <button class="bare" id="showAll">显示全部</button>
+            </div>
+            <div class="plot">
+                <svg id="trend" viewBox="0 0 600 200" preserveAspectRatio="none" role="img"
+                     aria-label="四路模拟温度最近 60 秒的变化趋势"></svg>
+                <div id="axes"></div>
+                <div class="plot-message" id="noTemp" hidden>请先连接模拟设备</div>
+            </div>
+        </div>
     </section>
 
     <section class="console card">
@@ -822,6 +965,7 @@ dialog .primary { width: 100%; }
         <form method="dialog"><button class="bare" aria-label="关闭">✕</button></form>
     </div>
     <p><strong>模拟连接</strong>　选择板卡和串口即可切换模拟设备。所有操作都在本机浏览器中完成。</p>
+    <p><strong>温度监控</strong>　选择 5V 后点击“温度监控”，查看四路模拟温度。点击读数可突出对应曲线。切回“通道调光”停止采样，保留调光设定。</p>
     <p><strong>调节亮度</strong>　拖动滑块、点击加减或输入 0～255。点击“应用到全部通道”可统一设置 8 路亮度。</p>
     <p><strong>通道开关</strong>　关闭通道会保留设定值。5V 板的开关只控制 CH5～CH8，前 4 路调至 0 即可熄灭。</p>
     <p><strong>保存参数</strong>　按板卡和串口在当前浏览器中保存。重新打开页面时载入上一次保存的设置。</p>
@@ -839,7 +983,7 @@ const master = byId("master");
 const records = byId("records");
 const devices = new Map();
 const channels = [];
-let model = "24V";
+let model = "5V";
 let connected = true;
 let noticeTimer;
 
@@ -953,10 +1097,160 @@ function renderPanel() {
     const scope = is5V ? "后四路" : "全部";
     byId("allOn").lastChild.textContent = scope + "开启";
     byId("allOff").lastChild.textContent = scope + "关闭";
-    document.querySelectorAll(".mixer button, .mixer input, .batch button, .batch input")
+    document.querySelectorAll("#lightActions button, .channel button, .channel input, .batch button, .batch input")
         .forEach(control => { control.disabled = !connected; });
     channels.forEach((channel, index) => renderChannel(index));
+    byId("modes").hidden = !is5V;
+    byId("lightTitle").hidden = is5V;
+    showMode(is5V && monitoring);
 }
+
+const colors = ["#d67537", "#16877f", "#4279cf", "#9263bc"];
+const bases = [34.8, 31.6, 28.7, 25.6];
+let monitoring = false;
+let paused = false;
+let timer;
+let highlighted = -1;
+let samples = [];
+
+const sensors = colors.map((color, index) => {
+    const button = document.createElement("button");
+    button.className = "sensor";
+    button.style.setProperty("--sensor", color);
+    button.title = "点击突出此路曲线，再次点击显示全部";
+    button.innerHTML = '<span class="line"><span class="name">温度 ' + (index + 1) +
+        '</span><code>0x1' + (index + 1) + '</code></span><b>—</b><small>°C</small>';
+    button.addEventListener("click", () => {
+        highlighted = highlighted === index ? -1 : index;
+        drawTrend();
+    });
+    byId("sensors").append(button);
+    return button;
+});
+
+// 进入模拟设备时生成一分钟示例历史，后续按选择的间隔追加读数。
+function simulatedSample(time) {
+    const t = time / 1000 + port.selectedIndex * 17;
+    const values = bases.map((base, i) => {
+        const value = base + 0.86 * Math.sin(t / (5 + i) + i * 4) +
+            0.38 * Math.cos(t / 2.6 + i) + 0.14 * Math.sin(t * 1.8 + i * 2);
+        return Math.round(value * 10) / 10;
+    });
+    return {time, values};
+}
+
+function drawTrend() {
+    const latest = samples.at(-1);
+    byId("sampleTime").textContent = latest ?
+        new Date(latest.time).toTimeString().slice(0, 8) : "--:--:--";
+    byId("noTemp").hidden = !!latest;
+    byId("showAll").disabled = !latest || highlighted < 0;
+    byId("showAll").textContent = highlighted < 0 ? "点击上方读数突出曲线" : "显示全部曲线";
+    sensors.forEach((button, index) => {
+        button.disabled = !latest;
+        button.setAttribute("aria-pressed", String(highlighted === index));
+        button.querySelector("b").textContent = latest ? latest.values[index].toFixed(1) : "—";
+    });
+    const axes = [];
+    const svg = [];
+    for (let i = 0; i <= 4; i++) {
+        const y = i * 50;
+        svg.push(`<path d="M0 ${y}H600" stroke="#e3e8ed" vector-effect="non-scaling-stroke"/>`);
+        axes.push(`<span class="axis-y" style="top:${i * 25}%">${38 - i * 4}</span>`);
+    }
+    for (let i = 0; i <= 6; i++) {
+        const label = i === 6 ? "最新" : "−" + (60 - i * 10) + "s";
+        axes.push(`<span class="axis-x" style="left:${i / 6 * 100}%">${label}</span>`);
+    }
+    if (latest) {
+        colors.forEach((color, index) => {
+            const opacity = highlighted < 0 || highlighted === index ? 1 : .16;
+            const y = value => (38 - value) * 12.5;
+            const points = samples.map(sample => {
+                const x = 600 - (latest.time - sample.time) / 100;
+                return x.toFixed(1) + " " + y(sample.values[index]);
+            });
+            svg.push(`<g opacity="${opacity}">
+                <path d="M${points.join(" L")}" stroke="${color}" stroke-width="2.4"
+                      fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                <path d="M600 ${y(latest.values[index])}h0" stroke="${color}" stroke-width="7"
+                      vector-effect="non-scaling-stroke" stroke-linecap="round"/>
+            </g>`);
+        });
+    }
+    byId("axes").innerHTML = axes.join("");
+    byId("trend").innerHTML = svg.join("");
+}
+
+function readTemperature() {
+    if (!monitoring || !connected) return;
+    const now = Date.now();
+    const latest = simulatedSample(now);
+    samples = samples.filter(sample => sample.time >= now - 60000);
+    if (!samples.length) {
+        const step = Number(byId("period").value);
+        for (let age = 60; age > 0; age -= step) {
+            samples.push(simulatedSample(now - age * 1000));
+        }
+    }
+    samples.push(latest);
+    drawTrend();
+    log("rx", "模拟温度 0x11–0x14　" + latest.values.map((v, i) =>
+        "T" + (i + 1) + "  " + v.toFixed(1) + " °C").join("　"));
+}
+
+function scheduleSampling() {
+    clearInterval(timer);
+    byId("sampleState").textContent = !connected ? "未连接" : paused ? "已暂停" : "采集中";
+    byId("sampleState").classList.toggle("paused", paused);
+    byId("pause").textContent = paused ? "继续采集" : "暂停采集";
+    byId("pause").disabled = byId("refreshTemp").disabled = !connected;
+    if (monitoring && connected && !paused) {
+        readTemperature();
+        timer = setInterval(readTemperature, Number(byId("period").value) * 1000);
+    } else {
+        drawTrend();
+    }
+}
+
+function showMode(temperature) {
+    monitoring = temperature && model === "5V";
+    byId("lightMode").setAttribute("aria-pressed", String(!monitoring));
+    byId("tempMode").setAttribute("aria-pressed", String(monitoring));
+    for (const id of ["channels", "batch", "lightActions"]) byId(id).hidden = monitoring;
+    for (const id of ["temperature", "sampling", "tempActions"]) byId(id).hidden = !monitoring;
+    if (!monitoring || !connected) {
+        samples = [];
+        highlighted = -1;
+        paused = false;
+    }
+    scheduleSampling();
+}
+
+byId("lightMode").addEventListener("click", () => {
+    if (!monitoring) return;
+    showMode(false);
+    log("system", "已返回通道调光，停止温度采集");
+});
+byId("tempMode").addEventListener("click", () => {
+    if (monitoring) return;
+    log("system", "进入 5V 温度监控 · 模拟数据");
+    showMode(true);
+});
+byId("pause").addEventListener("click", () => {
+    paused = !paused;
+    log("system", paused ? "已暂停温度采集" : "已恢复温度采集");
+    scheduleSampling();
+});
+byId("period").addEventListener("change", scheduleSampling);
+byId("refreshTemp").addEventListener("click", () => {
+    readTemperature();
+    notify("已更新四路模拟温度");
+});
+byId("showAll").addEventListener("click", () => {
+    highlighted = -1;
+    drawTrend();
+});
 
 function readAll() {
     renderPanel();
@@ -967,9 +1261,13 @@ function readAll() {
 }
 
 function selectDevice() {
+    samples = [];
+    highlighted = -1;
+    paused = false;
     if (connected) {
         log("system", "已连接 " + model + " 灯光控制板 · " + port.value + " · 115200 bps");
-        readAll();
+        if (monitoring && model === "5V") renderPanel();
+        else readAll();
     } else {
         renderPanel();
     }

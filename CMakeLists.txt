@@ -18,6 +18,8 @@ find_package(Qt5 5.14 REQUIRED COMPONENTS Core)
 set(CMAKE_AUTOMOC ON)
 add_library(board_session STATIC src/boardsession.cpp)
 target_link_libraries(board_session PUBLIC lightboard_protocol Qt5::Core)
+add_library(simulated_board STATIC src/simulatedboard.cpp)
+target_link_libraries(simulated_board PUBLIC lightboard_protocol Qt5::Core)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -29,4 +31,9 @@ if(BUILD_TESTING)
     add_executable(board_session_test tests/boardsessiontest.cpp)
     target_link_libraries(board_session_test PRIVATE board_session Qt5::Test)
     add_test(NAME board_session COMMAND board_session_test)
+
+    add_executable(simulated_board_test tests/simulatedboardtest.cpp)
+    target_link_libraries(simulated_board_test PRIVATE
+        board_session simulated_board Qt5::Test)
+    add_test(NAME simulated_board COMMAND simulated_board_test)
 endif()

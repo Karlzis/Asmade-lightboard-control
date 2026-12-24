@@ -19,6 +19,9 @@ enum Mask_e{
 
 QString targetName(const int32_t &address)
 {
+    if(isSensor(address)){
+        return QString("温度 %1").arg(address - FIRST_SENSOR + 1);
+    }
     if(address == SWITCH_ADDRESS){
         return "通道开关";
     }
@@ -89,6 +92,30 @@ void BoardSession::readAll()
         m_tasks.enqueue({READ, i, 0, 0});
     }
     begin();
+}
+
+void BoardSession::readTemperatures()
+{
+    if(!canStart() || !m_options.isFiveVolt){
+        return;
+    }
+    for(int32_t i = 0; i < SENSOR_COUNT; ++i){
+        m_tasks.enqueue({READ, FIRST_SENSOR + i, 0, 0});
+    }
+    begin();
+}
+
+void BoardSession::cancelTemperatures()
+{
+    if(!isBusy() || !isSensor(m_tasks.head().address)){
+        return;
+    }
+    m_timer.stop();
+    m_gap.stop();
+    m_tasks.clear();
+    m_buffer.clear();
+    m_errors.clear();
+    emit sigBusy(false);
 }
 
 void BoardSession::setLevel(const int32_t &address, const int32_t &value)
@@ -234,6 +261,9 @@ void BoardSession::onBytes(const QByteArray &bytes)
         }
         if(code != OK){
             onFailure(errorText(code));
+        }else if(isSensor(m_tasks.head().address)){
+            emit sigTemperature(m_tasks.head().address - FIRST_SENSOR, value);
+            finishTask();
         }else{
             accept(static_cast<uint8_t>(value));
         }
@@ -295,7 +325,9 @@ void BoardSession::onFailure(const QString &message)
 
     m_errors.append(error);
     emit sigTrace("错误", error, {});
-    if(address != SAVE_ADDRESS){
+    if(isSensor(address)){
+        emit sigTemperature(address - FIRST_SENSOR, -1);
+    }else if(address != SAVE_ADDRESS){
         emit sigValue(address, -1);
     }
     finishTask();

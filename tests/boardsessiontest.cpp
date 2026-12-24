@@ -33,6 +33,7 @@ private slots:
     void init();
     void cleanup();
     void onPartialFailure();
+    void onTemperatures();
     void onLateReply();
     void onSerialGap();
     void onMaskedSwitch();
@@ -71,6 +72,40 @@ void BoardSessionTest::cleanup()
     m_spySend.clear();
     m_spyValue.clear();
     m_spyDone.clear();
+}
+
+void BoardSessionTest::onTemperatures()
+{
+    QSignalSpy values(&m_session, &BoardSession::sigTemperature);
+    const auto data = QByteArray::fromHex("0311089ad7ce");
+
+    m_session.readTemperatures();
+    m_session.readTemperatures();
+    m_session.setAll(100);
+    QCOMPARE(m_spySend.count(), 1);
+    QCOMPARE(m_spySend.first().first().toByteArray(),
+             QByteArray::fromHex("0311008d90"));
+    m_session.onBytes(response(1, 0) + data.left(5));
+    QVERIFY(values.isEmpty());
+    m_session.onBytes(data.right(1));
+    QCOMPARE(values.first().last().toInt(), 2202);
+    m_session.onBytes(QByteArray::fromHex("0312089a27cf"));
+    QCOMPARE(values.last().last().toInt(), -1);
+    m_session.onBytes(QByteArray::fromHex("03130894f7ca"));
+    m_session.onBytes(QByteArray::fromHex("0314089c47cd"));
+    QCOMPARE(values.size(), SENSOR_COUNT);
+    QCOMPARE(values.last().first().toInt(), SENSOR_COUNT - 1);
+    QCOMPARE(values.last().last().toInt(), 2204);
+    QCOMPARE(m_spyDone.first().first().toStringList().size(), 1);
+    QVERIFY(m_spyValue.isEmpty());
+    m_session.readTemperatures();
+    m_session.cancelTemperatures();
+    m_session.onBytes(data);
+    QVERIFY(!m_session.isBusy());
+    QCOMPARE(values.size(), SENSOR_COUNT);
+    m_session.readAll();
+    m_session.cancelTemperatures();
+    QVERIFY(m_session.isBusy());
 }
 
 void BoardSessionTest::onPartialFailure()

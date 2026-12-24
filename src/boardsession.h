@@ -33,6 +33,8 @@ public:
     void stop();
     bool isBusy() const;
     void readAll();
+    void readTemperatures();
+    void cancelTemperatures();
     void setLevel(const int32_t &address, const int32_t &value);
     void setAll(const int32_t &value);
     void setSwitches(const uint8_t &mask, const bool &isOn);
@@ -47,6 +49,7 @@ signals:
     void sigTrace(const QString &type, const QString &message,
                   const QByteArray &bytes);
     void sigValue(int address, int value);
+    void sigTemperature(int index, int reading);
     void sigBusy(bool isBusy);
     void sigDone(const QStringList &errors);
 

@@ -20,6 +20,7 @@ struct BoardOptions_t{
     bool isActiveLow = false;
     uint8_t saveByte = 0;
     int32_t timeout  = 500;
+    bool isHighFirst = false;
 };
 
 class BoardSession : public QObject

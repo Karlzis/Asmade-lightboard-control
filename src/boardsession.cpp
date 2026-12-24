@@ -154,7 +154,7 @@ void BoardSession::sendNext()
                                  : QString("读取");
 
     if(buildFrame(command, task.address, isWrite ? task.value : 0,
-                  m_request) != OK){
+                  m_request, m_options.isHighFirst) != OK){
         onFailure("请求参数无效");
         return;
     }
@@ -190,7 +190,8 @@ void BoardSession::onBytes(const QByteArray &bytes)
 
         uint8_t value   = 0;
         const auto size = qMin<int>(FRAME_SIZE, m_buffer.size());
-        const auto code = parseResponse(data, size, m_request, value);
+        const auto code = parseResponse(data, size, m_request, value,
+                                        m_options.isHighFirst);
         const auto name = targetName(m_tasks.head().address);
         const auto info = code == OK ? QString::number(value)
                                      : errorText(code);

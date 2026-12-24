@@ -42,9 +42,11 @@ enum Result_e{
 using Frame = std::array<uint8_t, FRAME_SIZE>;
 
 int32_t buildFrame(const Command_e &command, const int32_t &address,
-                   const uint8_t &value, Frame &frame);
+                   const uint8_t &value, Frame &frame,
+                   const bool &isHighFirst = false);
 int32_t parseResponse(const uint8_t *data, const int32_t &size,
-                      const Frame &request, uint8_t &value);
+                      const Frame &request, uint8_t &value,
+                      const bool &isHighFirst = false);
 
 }
 

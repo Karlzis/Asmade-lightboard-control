@@ -34,6 +34,7 @@ bool confirmPort(const QString &port, BoardOptions_t &options,
     auto *layout   = new QFormLayout(&dialog);
     auto *cbStop   = new QComboBox;
     auto *cbActive = new QComboBox;
+    auto *cbCrc    = new QComboBox;
     auto *sbSave   = new QSpinBox;
     auto *sbWait   = new QSpinBox;
     auto *buttons  = new QDialogButtonBox(QDialogButtonBox::Ok
@@ -49,6 +50,8 @@ bool confirmPort(const QString &port, BoardOptions_t &options,
     cbStop->setCurrentIndex(hasTwoStops ? 1 : 0);
     cbActive->addItems({"高电平有效（1 开）", "低电平有效（0 开）"});
     cbActive->setCurrentIndex(options.isActiveLow ? 1 : 0);
+    cbCrc->addItems({"低字节在前", "高字节在前"});
+    cbCrc->setCurrentIndex(options.isHighFirst ? 1 : 0);
     sbSave->setRange(0, 255);
     sbSave->setDisplayIntegerBase(16);
     sbSave->setPrefix("0x");
@@ -58,9 +61,10 @@ bool confirmPort(const QString &port, BoardOptions_t &options,
     sbWait->setValue(options.timeout);
     layout->addRow("停止位", cbStop);
     layout->addRow("开关电平", cbActive);
+    layout->addRow("CRC 字节序", cbCrc);
     layout->addRow("保存指令数据", sbSave);
     layout->addRow("回复超时", sbWait);
-    layout->addRow(new QLabel("请核对板卡参数。CRC 高字节在前。\n"
+    layout->addRow(new QLabel("请核对板卡参数。\n"
                               "连接后仅读取，点击保存才写入板载存储器。"));
     buttons->button(QDialogButtonBox::Ok)->setText("连接并读取");
     buttons->button(QDialogButtonBox::Cancel)->setText("取消");
@@ -74,6 +78,7 @@ bool confirmPort(const QString &port, BoardOptions_t &options,
     }
     hasTwoStops = (cbStop->currentIndex() == 1);
     options.isActiveLow = (cbActive->currentIndex() == 1);
+    options.isHighFirst = (cbCrc->currentIndex() == 1);
     options.saveByte = static_cast<uint8_t>(sbSave->value());
     options.timeout = sbWait->value();
     return true;
@@ -126,10 +131,11 @@ int32_t ControlPanel::openSerial(const QString &port)
             serialFailure(serial->errorString());
         }
     }, Qt::QueuedConnection);
-    onTrace("系统", QString("串口 8N%1 · %2有效 · 超时 %3 ms")
+    onTrace("系统", QString("串口 8N%1 · %2有效 · 超时 %3 ms · CRC %4")
             .arg(m_hasTwoStops ? 2 : 1)
             .arg(m_options.isActiveLow ? "低电平" : "高电平")
-            .arg(m_options.timeout));
+            .arg(m_options.timeout)
+            .arg(m_options.isHighFirst ? "高字节在前" : "低字节在前"));
     return 0;
 }
 

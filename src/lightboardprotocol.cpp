@@ -16,8 +16,8 @@ enum Field_e{
     COMMAND_INDEX,
     ADDRESS_INDEX,
     VALUE_INDEX,
-    CHECKSUM_HIGH_INDEX,
-    CHECKSUM_LOW_INDEX
+    CRC_FIRST,
+    CRC_SECOND
 };
 
 enum Checksum_e : uint16_t{
@@ -31,7 +31,7 @@ uint16_t getChecksum(const uint8_t *data)
 {
     uint16_t checksum = CRC_INITIAL;
 
-    for(int32_t index = 0; index < CHECKSUM_HIGH_INDEX; ++index){
+    for(int32_t index = 0; index < CRC_FIRST; ++index){
         checksum ^= data[index];
         for(int32_t bit = 0; bit < BYTE_BITS; ++bit){
             const bool isOdd = ((checksum & 1) != 0);
@@ -49,15 +49,17 @@ uint16_t getChecksum(const uint8_t *data)
 }
 
 /*
- * 生成寄存器请求或模拟回复，校验码按板卡协议高字节在前。
+ * 生成寄存器请求或模拟回复，默认采用实测的低字节在前格式。
  * @command：读写命令。
  * @address：寄存器地址，范围为 1 至 10。
  * @value：寄存器值或读请求预留值。
  * @frame：生成的报文。
+ * @isHighFirst：是否按高字节在前的顺序发送 CRC。
  * 返回：0 表示成功，负数表示输入无效。
  */
 int32_t buildFrame(const Command_e &command, const int32_t &address,
-                   const uint8_t &value, Frame &frame)
+                   const uint8_t &value, Frame &frame,
+                   const bool &isHighFirst)
 {
     if(address<FIRST_CHANNEL || address>SAVE_ADDRESS){
         return INVALID_ADDRESS;
@@ -73,9 +75,11 @@ int32_t buildFrame(const Command_e &command, const int32_t &address,
 
     const uint16_t checksum = getChecksum(frame.data());
 
-    frame[CHECKSUM_HIGH_INDEX] = static_cast<uint8_t>(checksum >> BYTE_BITS);
-    frame[CHECKSUM_LOW_INDEX]  = static_cast<uint8_t>(
-        checksum & LOW_BYTE_MASK);
+    const auto high = static_cast<uint8_t>(checksum >> BYTE_BITS);
+    const auto low  = static_cast<uint8_t>(checksum & LOW_BYTE_MASK);
+
+    frame[CRC_FIRST]  = isHighFirst ? high : low;
+    frame[CRC_SECOND] = isHighFirst ? low : high;
     return OK;
 }
 
@@ -85,10 +89,12 @@ int32_t buildFrame(const Command_e &command, const int32_t &address,
  * @size：收到的字节数。
  * @request：对应的请求报文。
  * @value：校验成功后写入板卡返回的数据。
+ * @isHighFirst：是否按高字节在前的顺序校验 CRC。
  * 返回：0 表示成功，负数表示错误类型。
  */
 int32_t parseResponse(const uint8_t *data, const int32_t &size,
-                      const Frame &request, uint8_t &value)
+                      const Frame &request, uint8_t &value,
+                      const bool &isHighFirst)
 {
     if(data==nullptr || size<=0){
         return INVALID_LENGTH;
@@ -104,8 +110,9 @@ int32_t parseResponse(const uint8_t *data, const int32_t &size,
         return UNEXPECTED_RESPONSE;
     }
 
-    const uint16_t checksum = (data[CHECKSUM_HIGH_INDEX] << BYTE_BITS)
-        | data[CHECKSUM_LOW_INDEX];
+    const auto high = data[isHighFirst ? CRC_FIRST : CRC_SECOND];
+    const auto low  = data[isHighFirst ? CRC_SECOND : CRC_FIRST];
+    const uint16_t checksum = (high << BYTE_BITS) | low;
 
     if(checksum != getChecksum(data)){
         return INVALID_CHECKSUM;

@@ -24,16 +24,20 @@ int32_t checkResult(const bool &isExpected, const char *message)
 
 int main()
 {
-    const Frame readCh1      = {0x03, 0x01, 0x00, 0x50, 0x80};
-    const Frame readCh8      = {0x03, 0x08, 0x00, 0x00, 0x86};
-    const Frame writeMax     = {0x06, 0x08, 0xFF, 0x41, 0xD6};
-    const Frame writeZero    = {0x06, 0x01, 0x00, 0x51, 0x90};
-    const Frame responseMax  = {0x03, 0x08, 0xFF, 0x40, 0xC6};
-    const Frame responseBad  = {0x03, 0x08, 0xFF, 0xC6, 0x40};
-    const Frame readSwitch   = {0x03, 0x09, 0x00, 0x90, 0x87};
-    const Frame writeSwitch  = {0x06, 0x09, 0xF0, 0xD5, 0x97};
-    const Frame save         = {0x06, 0x0A, 0x00, 0x61, 0x97};
+    const Frame readCh1      = {0x03, 0x01, 0x00, 0x80, 0x50};
+    const Frame readCh8      = {0x03, 0x08, 0x00, 0x86, 0x00};
+    const Frame writeMax     = {0x06, 0x08, 0xFF, 0xD6, 0x41};
+    const Frame writeZero    = {0x06, 0x01, 0x00, 0x90, 0x51};
+    const Frame responseMax  = {0x03, 0x08, 0xFF, 0xC6, 0x40};
+    const Frame responseBad  = {0x03, 0x08, 0xFF, 0x40, 0xC6};
+    const Frame readSwitch   = {0x03, 0x09, 0x00, 0x87, 0x90};
+    const Frame writeSwitch  = {0x06, 0x09, 0xF0, 0x97, 0xD5};
+    const Frame save         = {0x06, 0x0A, 0x00, 0x97, 0x61};
     const uint8_t rejected[] = {0xFF};
+    const Frame writeCh5     = {0x06, 0x05, 0x08, 0x93, 0x57};
+    const Frame readCh5      = {0x03, 0x05, 0x00, 0x82, 0x90};
+    const Frame replyCh5     = {0x03, 0x05, 0x08, 0x83, 0x56};
+    const Frame highFirst    = {0x03, 0x01, 0x00, 0x50, 0x80};
     Frame request            = {};
     uint8_t value            = 0;
     int32_t failures         = 0;
@@ -75,6 +79,14 @@ int main()
     failures += checkResult(result == INVALID_LENGTH, "truncated frame");
     result = parseResponse(rejected, sizeof(rejected), readCh8, value);
     failures += checkResult(result == BOARD_REJECTED, "board rejection");
+    result = buildFrame(WRITE_REGISTER, 5, 8, request);
+    failures += checkResult(result==OK && request==writeCh5, "24V write");
+    result = parseResponse(replyCh5.data(), FRAME_SIZE, readCh5, value);
+    failures += checkResult(result==OK && value==8, "24V readback");
+    result = buildFrame(READ_REGISTER, 1, 0, request, true);
+    failures += checkResult(result==OK && request==highFirst, "high first");
+    result = parseResponse(highFirst.data(), FRAME_SIZE, request, value, true);
+    failures += checkResult(result==OK && value==0, "high first response");
 
     return failures;
 }

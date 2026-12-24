@@ -1,0 +1,148 @@
+/**
+ * @file tests/boardsessiontest.cpp
+ * @brief 功能：验证报文顺序、分段接收、批量失败与断开清理。
+ * @author Codex
+ * @date 2026-12-24
+ * CopyRight (C) Asmade
+ */
+
+#include "boardsession.h"
+
+#include <QtTest>
+
+using namespace LightboardProtocol;
+
+namespace{
+
+QByteArray response(const int32_t &address, const uint8_t &value)
+{
+    Frame frame = {};
+
+    buildFrame(READ_REGISTER, address, value, frame);
+    return QByteArray(reinterpret_cast<const char *>(frame.data()),
+                      FRAME_SIZE);
+}
+
+}
+
+class BoardSessionTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void cleanup();
+    void onPartialFailure();
+    void onMaskedSwitch();
+    void onTimeout();
+    void onDisconnect();
+    void onSave();
+
+private:
+    BoardSession m_session;
+    QSignalSpy m_spySend{&m_session, &BoardSession::sigSend};
+    QSignalSpy m_spyValue{&m_session, &BoardSession::sigValue};
+    QSignalSpy m_spyDone{&m_session, &BoardSession::sigDone};
+};
+
+void BoardSessionTest::init()
+{
+    m_session.start({true, true, 0xAA, 100});
+    for(int32_t i = FIRST_CHANNEL; i <= SWITCH_ADDRESS; ++i){
+        const auto bytes = response(i, 0);
+
+        QCOMPARE(m_spySend.count(), 1);
+        QCOMPARE(m_spySend.takeFirst().first().toByteArray(), bytes);
+        m_session.onBytes(bytes.left(2));
+        QVERIFY(m_spySend.isEmpty());
+        m_session.onBytes(bytes.mid(2));
+    }
+    QCOMPARE(m_spyDone.count(), 1);
+    QCOMPARE(m_spyValue.last().last().toInt(), 255);
+    m_spyDone.clear();
+    m_spyValue.clear();
+}
+
+void BoardSessionTest::cleanup()
+{
+    m_session.stop();
+    m_spySend.clear();
+    m_spyValue.clear();
+    m_spyDone.clear();
+}
+
+void BoardSessionTest::onPartialFailure()
+{
+    m_session.setAll(128);
+    for(int32_t i = FIRST_CHANNEL; i <= CHANNEL_COUNT; ++i){
+        const auto ack = m_spySend.takeFirst().first().toByteArray();
+
+        QCOMPARE(ack.left(3), QByteArray::fromHex("06")
+                 + char(i) + char(128));
+        m_session.onBytes(ack);
+        QCOMPARE(m_spySend.takeFirst().first().toByteArray(), response(i, 0));
+
+        auto data = response(i, i == 4 ? 127 : 128);
+
+        if(i == 3){
+            data[FRAME_SIZE - 1] = data.at(FRAME_SIZE - 1) ^ 1;
+        }
+        m_session.onBytes(data);
+    }
+    const auto errors = m_spyDone.first().first().toStringList();
+
+    QCOMPARE(errors.size(), 2);
+    QVERIFY(errors[0].contains("CH3") && errors[0].contains("CRC"));
+    QVERIFY(errors[1].contains("CH4") && errors[1].contains("不一致"));
+    QCOMPARE(m_spyValue.at(2).last().toInt(), -1);
+    QCOMPARE(m_spyValue.last().last().toInt(), 128);
+}
+
+void BoardSessionTest::onMaskedSwitch()
+{
+    m_session.setSwitches(0x0F, true);
+    QVERIFY(m_spySend.isEmpty());
+    m_session.setSwitches(0xFF, false);
+    m_session.onBytes(response(SWITCH_ADDRESS, 0x05));
+    QCOMPARE(m_spySend.count(), 2);
+
+    const auto write = m_spySend.last().first().toByteArray();
+
+    QCOMPARE(write.left(3), QByteArray::fromHex("0609f5"));
+    m_session.onBytes(write);
+    m_session.onBytes(response(SWITCH_ADDRESS, 0xF5));
+    QCOMPARE(m_spyValue.last().last().toInt(), 0x0A);
+}
+
+void BoardSessionTest::onTimeout()
+{
+    m_session.setLevel(3, 128);
+    m_session.onBytes(QByteArray::fromHex("0603"));
+    QVERIFY(m_spyDone.wait(1000));
+    QVERIFY(m_spyDone.first().first().toStringList().first().contains("超时"));
+    QVERIFY(!m_session.isBusy());
+}
+
+void BoardSessionTest::onDisconnect()
+{
+    m_session.setAll(0);
+    m_session.onBytes(QByteArray::fromHex("06"));
+    m_session.stop();
+    m_session.onBytes(m_spySend.first().first().toByteArray());
+    m_session.save();
+    QCOMPARE(m_spySend.count(), 1);
+    QVERIFY(m_spyDone.isEmpty());
+    QVERIFY(!m_session.isBusy());
+}
+
+void BoardSessionTest::onSave()
+{
+    m_session.save();
+    QCOMPARE(m_spySend.first().first().toByteArray().left(3),
+             QByteArray::fromHex("060aaa"));
+    m_session.onBytes(QByteArray::fromHex("ff"));
+    QVERIFY(!m_spyDone.first().first().toStringList().isEmpty());
+}
+
+QTEST_GUILESS_MAIN(BoardSessionTest)
+#include "boardsessiontest.moc"

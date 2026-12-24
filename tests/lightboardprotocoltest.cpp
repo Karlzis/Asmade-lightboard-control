@@ -1,0 +1,80 @@
+/**
+ * @file tests/lightboardprotocoltest.cpp
+ * @brief 功能：验证寄存器报文及异常回复。
+ * @author Codex
+ * @date 2026-12-24
+ * CopyRight (C) Asmade
+ */
+
+#include "lightboardprotocol.h"
+
+#include <iostream>
+
+using namespace LightboardProtocol;
+
+int32_t checkResult(const bool &isExpected, const char *message)
+{
+    if(isExpected){
+        return 0;
+    }
+
+    std::cerr << message << '\n';
+    return 1;
+}
+
+int main()
+{
+    const Frame readCh1      = {0x03, 0x01, 0x00, 0x50, 0x80};
+    const Frame readCh8      = {0x03, 0x08, 0x00, 0x00, 0x86};
+    const Frame writeMax     = {0x06, 0x08, 0xFF, 0x41, 0xD6};
+    const Frame writeZero    = {0x06, 0x01, 0x00, 0x51, 0x90};
+    const Frame responseMax  = {0x03, 0x08, 0xFF, 0x40, 0xC6};
+    const Frame responseBad  = {0x03, 0x08, 0xFF, 0xC6, 0x40};
+    const Frame readSwitch   = {0x03, 0x09, 0x00, 0x90, 0x87};
+    const Frame writeSwitch  = {0x06, 0x09, 0xF0, 0xD5, 0x97};
+    const Frame save         = {0x06, 0x0A, 0x00, 0x61, 0x97};
+    const uint8_t rejected[] = {0xFF};
+    Frame request            = {};
+    uint8_t value            = 0;
+    int32_t failures         = 0;
+    int32_t result           = 0;
+
+    result = buildFrame(READ_REGISTER, FIRST_CHANNEL, 0, request);
+    failures += checkResult(result==OK && request==readCh1, "read CH1");
+    result = buildFrame(READ_REGISTER, CHANNEL_COUNT, 0, request);
+    failures += checkResult(result==OK && request==readCh8, "read CH8");
+    result = buildFrame(WRITE_REGISTER, FIRST_CHANNEL, 0, request);
+    failures += checkResult(result==OK && request==writeZero, "write zero");
+    result = buildFrame(WRITE_REGISTER, CHANNEL_COUNT, MAX_BRIGHTNESS,
+                        request);
+    failures += checkResult(result==OK && request==writeMax, "write max");
+    result = buildFrame(WRITE_REGISTER, SAVE_ADDRESS + 1, 0, request);
+    failures += checkResult(result == INVALID_ADDRESS, "invalid address");
+    result = buildFrame(CHECKSUM_REJECTED, FIRST_CHANNEL, 0, request);
+    failures += checkResult(result == INVALID_COMMAND, "invalid command");
+    result = buildFrame(READ_REGISTER, SWITCH_ADDRESS, 0, request);
+    failures += checkResult(result==OK && request==readSwitch, "read bits");
+    result = buildFrame(WRITE_REGISTER, SWITCH_ADDRESS, 0xF0, request);
+    failures += checkResult(result==OK && request==writeSwitch, "set bits");
+    result = buildFrame(WRITE_REGISTER, SAVE_ADDRESS, 0, request);
+    failures += checkResult(result==OK && request==save, "save");
+    result = buildFrame(READ_REGISTER, SAVE_ADDRESS, 0, request);
+    failures += checkResult(result == INVALID_COMMAND, "write only");
+
+    result = parseResponse(responseMax.data(), FRAME_SIZE, readCh8, value);
+    failures += checkResult(result==OK && value==MAX_BRIGHTNESS, "read value");
+    result = parseResponse(writeZero.data(), FRAME_SIZE, writeZero, value);
+    failures += checkResult(result==OK && value==0, "write acknowledgement");
+    result = parseResponse(responseBad.data(), FRAME_SIZE, readCh8, value);
+    failures += checkResult(result==INVALID_CHECKSUM && value==0, "bad CRC");
+    result = parseResponse(responseMax.data(), FRAME_SIZE, readCh1, value);
+    failures += checkResult(result == UNEXPECTED_RESPONSE, "wrong address");
+    result = parseResponse(writeMax.data(), FRAME_SIZE, readCh8, value);
+    failures += checkResult(result == UNEXPECTED_RESPONSE, "wrong command");
+    result = parseResponse(responseMax.data(), FRAME_SIZE - 1, readCh8, value);
+    failures += checkResult(result == INVALID_LENGTH, "truncated frame");
+    result = parseResponse(rejected, sizeof(rejected), readCh8, value);
+    failures += checkResult(result == BOARD_REJECTED, "board rejection");
+
+    return failures;
+}

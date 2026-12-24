@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASMADE 卓兴 · 灯光控制台</title>
+<style>
+:root {
+    color-scheme: light;
+    --ink: #252c36;
+    --muted: #697482;
+    --line: #e1e5e9;
+    --orange: #d67537;
+    --accent: #b65720;
+    --pale: #fff5ec;
+    --rail: #e98e52;
+    --gap: clamp(14px, 1.35vw, 22px);
+    --gutter: clamp(20px, 2.5vw, 44px);
+    --head: 70px;
+    --log: clamp(172px, 20vh, 208px);
+    --pad: 21px;
+    --control: 39px;
+    --section: 64px;
+    font: 14px/1.5 "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background: #f3f5f7;
+    font-variant-numeric: tabular-nums;
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button, input, select, label { -webkit-tap-highlight-color: transparent; }
+button, select, input[type=range] { cursor: pointer; }
+button, select, .number, .stepper {
+    height: var(--control);
+    border: 1px solid #d7dce1;
+    border-radius: 7px;
+    background: white;
+    box-shadow: 0 1px 2px #222c3706;
+}
+
+button {
+    padding: 0 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+}
+
+button:enabled:hover, select:enabled:hover {
+    border-color: #c5cbd2;
+    background-color: #f6f7f9;
+}
+
+button:enabled:active { transform: translateY(1px); }
+button:disabled, input:disabled, select:disabled { cursor: not-allowed; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 3px solid #e58d5066; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.bare {
+    height: 32px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: #596574;
+    box-shadow: none;
+}
+
+.bare:enabled:hover { color: var(--accent); }
+.icon-button { width: var(--control); padding: 0; flex: none; }
+.primary, .toggle[aria-checked=true] {
+    color: white;
+    border-color: transparent;
+    background: var(--orange);
+}
+
+.primary:enabled:hover { background: #c9662c; border-color: #c9662c; }
+.primary:disabled { background: #89939f; }
+.soft { color: var(--accent); background: var(--pale); border-color: #efc3a3; }
+.soft:enabled:hover { background: #ffebdc; border-color: #e8ad86; }
+.line, .actions, h2, .brand, .toolbar, .title, .hint {
+    display: flex;
+    align-items: center;
+}
+
+.line, .toolbar, .topbar { justify-content: space-between; }
+.actions { gap: 10px; }
+.title, h2, .brand, .hint { gap: 9px; }
+h1 { font-size: 19px; font-weight: 600; letter-spacing: .04em; }
+h2 { font-size: 17px; font-weight: 600; }
+h2 .icon { width: 21px; height: 21px; color: var(--orange); }
+.hint { color: var(--muted); font-size: 13px; }
+.top { background: white; border-bottom: 1px solid var(--line); }
+.wrap {
+    width: 100%;
+    max-width: 1660px;
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+}
+
+.topbar { display: flex; align-items: center; height: var(--head); }
+.brand { gap: 10px; color: #222933; }
+.mark {
+    display: block;
+    width: 37px;
+    height: 32px;
+    position: relative;
+    background: var(--orange);
+    clip-path: polygon(0 100%, 42% 0, 63% 0, 100% 100%, 74% 100%,
+                       68% 82%, 44% 82%, 51% 63%, 61% 63%, 52% 37%, 26% 100%);
+}
+
+.wordmark {
+    font: 900 italic 24px/1 "Segoe UI", Arial, sans-serif;
+    letter-spacing: -.9px;
+}
+
+.chinese { font-weight: 700; font-size: 20px; letter-spacing: .05em; }
+.divider { width: 1px; height: 19px; background: var(--line); margin: 0 6px; }
+.title .divider { height: 24px; margin: 0 12px; }
+.demo-mode {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    font-size: 13px;
+    color: #a85521;
+    padding: 5px 11px;
+    background: #fff3e8;
+    border-radius: 6px;
+}
+
+.demo-mode .icon { width: 16px; height: 16px; }
+main.wrap {
+    display: grid;
+    grid-template-columns: clamp(247px, 19.5vw, 300px) minmax(0, 1fr);
+    gap: var(--gap);
+    padding-block: var(--gap);
+    min-height: calc(100vh - var(--head) - 1px);
+    grid-template-rows: 1fr auto;
+}
+
+.card {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 13px;
+    box-shadow: 0 2px 4px #26374704;
+    min-width: 0;
+}
+
+.side { display: grid; gap: var(--gap); grid-template-rows: auto auto; }
+.side section {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: var(--pad);
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #247957;
+    font-size: 13px;
+}
+
+.status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #32a273;
+}
+
+.offline .status { color: #78828c; }
+.offline .status::before { background: currentColor; }
+.field-label, .rate { color: #5a6572; font-size: 13px; }
+.field-label { display: block; margin-bottom: 7px; }
+.rate strong { font-weight: 500; color: #364250; font-size: 14px; }
+.boards {
+    display: flex;
+    padding: 3px;
+    border-radius: 8px;
+    background: #f0f2f5;
+}
+
+.boards button {
+    flex: 1;
+    color: #616b78;
+    font-size: 15px;
+    font-weight: 600;
+    background: transparent;
+    height: calc(var(--control) - 6px);
+    border: 0;
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+.boards button[aria-pressed=true] {
+    background: white;
+    color: var(--accent);
+    box-shadow: 0 1px 4px #24324820;
+}
+
+.port-select { position: relative; flex: 1; }
+select { appearance: none; width: 100%; padding: 0 32px 0 12px; }
+.port-select .icon {
+    position: absolute;
+    top: calc(50% - 8px);
+    right: 11px;
+    width: 16px;
+    height: 16px;
+    pointer-events: none;
+    color: #66707d;
+}
+
+.spin { animation: spin .55s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.quick-switches button { flex: 1; padding: 0 5px; }
+.quick-caption { font-size: 13px; color: var(--muted); }
+.number {
+    text-align: center;
+    height: 31px;
+    width: 57px;
+    padding: 0;
+    font-weight: 600;
+}
+
+input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+}
+
+input[type=range] {
+    margin: 0;
+    appearance: none;
+    border-radius: 14px;
+    --fill: var(--rail);
+    background: linear-gradient(var(--axis, to right), var(--fill) 0 var(--level),
+                                #e8ebef var(--level) 100%);
+}
+
+#master {
+    display: block;
+    width: 100%;
+    height: 6px;
+    margin: 15px 0 7px;
+}
+
+#master::-webkit-slider-thumb {
+    appearance: none;
+    height: 16px;
+    width: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--orange);
+    background: #fff;
+    box-shadow: 0 2px 4px #4a3b2c1c;
+}
+
+#master::-moz-range-thumb {
+    height: 13px;
+    width: 13px;
+    border-radius: 50%;
+    border: 2px solid var(--orange);
+    background: #fff;
+}
+
+.mixer, .console { display: flex; flex-direction: column; }
+.toolbar {
+    min-height: var(--section);
+    border-bottom: 1px solid #e9ecf0;
+    padding: 0 var(--pad);
+    gap: 8px;
+}
+
+.toolbar button { height: calc(var(--control) - 3px); }
+.channel-grid {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    flex: 1;
+    margin: 24px 8px;
+}
+
+.channel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 3px clamp(5px, .9vw, 15px);
+    min-width: 0;
+    --bulb: #da7738;
+}
+
+.channel + .channel { border-left: 1px solid #e8ebee; }
+.channel-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: .03em;
+}
+
+.channel-name .icon {
+    color: var(--bulb);
+    width: 20px;
+    height: 20px;
+    fill: var(--glow);
+}
+
+.percent {
+    font-size: 31px;
+    line-height: 1.12;
+    font-weight: 600;
+    letter-spacing: -.03em;
+}
+
+.percent small {
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: normal;
+    padding-left: 3px;
+    color: var(--muted);
+}
+
+.fader {
+    --handle: 22px;
+    position: relative;
+    width: 78px;
+    flex: 1;
+    min-height: 176px;
+    margin: 4px 0;
+}
+
+.scale {
+    position: absolute;
+    inset: calc(var(--handle) / 2) 37px calc(var(--handle) / 2) 0;
+    pointer-events: none;
+    font-size: 12px;
+    line-height: 1;
+    color: #828c98;
+}
+
+.tick {
+    position: absolute;
+    right: 0;
+    width: 5px;
+    height: 1px;
+    background: #d2d8df;
+}
+
+.tick.major { width: 9px; background: #bfc7cf; }
+.tick span { position: absolute; right: 14px; top: -.5em; }
+.fader input {
+    --axis: to top;
+    position: absolute;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    top: 0;
+    right: 16px;
+    height: 100%;
+    width: 10px;
+    touch-action: none;
+    outline-offset: 12px;
+}
+
+.fader input::-webkit-slider-thumb {
+    appearance: none;
+    width: 35px;
+    height: var(--handle);
+    background: linear-gradient(#fff, #fafbfc);
+    border: 1px solid #ccd2d9;
+    border-radius: 6px;
+    box-shadow: 0 2px 4px #1d293824, 0 1px 1px #1d29380d;
+    cursor: grab;
+}
+
+.fader input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 35px;
+    height: var(--handle);
+    background: #fff;
+    border: 1px solid #ccd2d9;
+    border-radius: 6px;
+    box-shadow: 0 2px 4px #1d293824;
+    cursor: grab;
+}
+
+.grip {
+    position: absolute;
+    right: 14px;
+    top: calc(11px + (100% - 22px) * (1 - var(--ratio)));
+    transform: translateY(-50%);
+    width: 14px;
+    height: 4px;
+    border-block: 1px solid #a4adb7;
+    pointer-events: none;
+}
+
+.fader input:enabled:hover::-webkit-slider-thumb { border-color: var(--orange); }
+.fader input:active::-webkit-slider-thumb { cursor: grabbing; }
+.stepper {
+    width: 100%;
+    max-width: 108px;
+    display: flex;
+    align-items: center;
+    height: 36px;
+}
+
+.stepper button {
+    padding: 0;
+    flex: 1;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    height: 100%;
+    color: #64707e;
+    font-size: 18px;
+}
+
+.stepper input {
+    width: 42%;
+    min-width: 32px;
+    height: 100%;
+    text-align: center;
+    font-weight: 600;
+    background: transparent;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+}
+
+.stepper:focus-within { border-color: var(--orange); }
+.stepper input:focus-visible { outline: 0; }
+.switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 27px;
+    gap: 7px;
+    color: #545e6a;
+    font-size: 13px;
+}
+
+.toggle {
+    position: relative;
+    padding: 0;
+    height: 21px;
+    width: 37px;
+    border-radius: 13px;
+    border: 0;
+    background: #c4cbd4;
+}
+
+.toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    box-shadow: 0 1px 2px #23313f21;
+    background: white;
+    transition: transform .15s ease;
+}
+
+.toggle[aria-checked=true]::after { transform: translateX(16px); }
+.toggle:enabled:hover { background: #aab3bf; }
+.toggle[aria-checked=true]:enabled:hover { background: #c6622a; }
+.is-off .channel-name .icon { color: #98a2ae; fill: none; }
+.is-off .percent, .is-off .percent small, .is-off .switch-row { color: #8d96a1; }
+.is-off .fader input, .offline input[type=range] { --fill: #c4ccd6; }
+.offline .channel-grid, .offline .batch { opacity: .6; }
+
+.console { grid-column: 1 / -1; overflow: hidden; }
+.console .toolbar { min-height: 51px; }
+.console h2 { font-size: 16px; }
+.console .divider { height: 15px; margin: 0 1px; }
+.console .actions { gap: 9px; }
+.console .bare { font-size: 13px; }
+#collapse { padding-inline: 4px; }
+#collapse[aria-expanded=true] .icon { transform: rotate(180deg); }
+#records {
+    height: calc(var(--log) - 51px);
+    padding: 10px var(--pad);
+    overflow: auto;
+    scrollbar-width: thin;
+}
+
+.record {
+    display: grid;
+    grid-template-columns: 108px 52px minmax(190px, 1fr) auto;
+    align-items: center;
+    font-size: 13px;
+    min-height: 32px;
+}
+
+time, code { font: 13px/1.5 Consolas, monospace; color: #687482; }
+code { letter-spacing: .04em; }
+.tag {
+    width: fit-content;
+    padding: 2px 7px;
+    font-size: 12px;
+    border-radius: 4px;
+    color: #566373;
+    background: #eef1f5;
+}
+
+.tag.tx { color: #a55524; background: #fff2e6; }
+.tag.rx { color: #227755; background: #e9f7f1; }
+#records:empty::before { content: "暂无通信记录"; color: var(--muted); }
+#notice {
+    position: fixed;
+    z-index: 2;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    max-width: 90vw;
+    color: white;
+    background: #313943;
+    border-radius: 8px;
+    padding: 11px 18px;
+    box-shadow: 0 5px 16px #27364929;
+    pointer-events: none;
+}
+
+dialog {
+    width: min(430px, 92vw);
+    padding: 0 22px 22px;
+    color: inherit;
+    border: none;
+    border-radius: 15px;
+    box-shadow: 0 18px 70px #16233429;
+}
+
+dialog::backdrop { background: #1a24335c; }
+dialog .toolbar { padding-inline: 0; }
+dialog p { margin: 17px 0; color: #596370; line-height: 1.8; }
+dialog strong { color: var(--ink); }
+dialog .primary { width: 100%; }
+@media (max-height: 894px) and (min-width: 981px) {
+    :root {
+        --head: 60px;
+        --control: 35px;
+        --section: 55px;
+        --log: 148px;
+        --gap: 14px;
+        --pad: 17px;
+    }
+    .side section { gap: 9px; }
+    .field-label { margin-bottom: 4px; }
+    .channel-grid { margin-block: 17px; }
+    .channel { gap: 10px; }
+    .console .toolbar { min-height: 45px; }
+    #records { height: calc(var(--log) - 45px); padding-block: 7px; }
+    .record { min-height: 29px; }
+    .percent { font-size: 28px; }
+}
+
+@media (max-width: 1170px) {
+    :root { --gutter: 16px; --pad: 15px; }
+    .channel { padding-inline: 5px; }
+    .channel-grid { margin-inline: 3px; }
+    .stepper { height: 34px; }
+}
+
+@media (max-width: 1080px) and (min-width: 981px) {
+    main.wrap { grid-template-columns: 222px minmax(0, 1fr); }
+    .quick-switches .icon { display: none; }
+    .quick-caption { font-size: 11px; }
+}
+
+@media (max-height: 755px) and (min-width: 981px) {
+    :root {
+        --head: 53px;
+        --gap: 12px;
+        --control: 32px;
+        --section: 49px;
+        --pad: 13px;
+        --log: 138px;
+    }
+    .side section { gap: 7px; }
+    .channel-grid { margin-block: 12px; }
+    .channel { gap: 8px; }
+    .record { min-height: 26px; }
+    .console .toolbar { min-height: 41px; }
+    #records { height: calc(var(--log) - 41px); }
+}
+
+@media (max-width: 980px) {
+    main.wrap { display: flex; flex-direction: column; }
+    .side { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+    .side section { gap: 11px; }
+    .channel-grid { min-height: 440px; }
+    .side .field { display: flex; align-items: center; gap: 12px; }
+    .field-label { margin: 0; width: 66px; }
+    .field > div { flex: 1; }
+    .topbar .divider { margin-inline: 4px; }
+}
+
+@media (max-width: 800px) {
+    :root { --head: 60px; --section: 54px; --control: 35px; }
+    .channel-grid { grid-template-columns: repeat(4, 1fr); margin-block: 14px; }
+    .channel:nth-child(4n+1) { border-left: none; }
+    .channel { gap: 9px; padding-block: 9px; }
+    .channel:nth-child(n+5) { border-top: 1px solid var(--line); padding-top: 18px; }
+    .channel:nth-child(-n+4) { padding-bottom: 18px; }
+    .percent { font-size: 25px; }
+    .toolbar button { padding: 0 9px; font-size: 13px; }
+    .record { grid-template-columns: 88px 45px 1fr; padding: 4px 0; }
+    code { grid-column: 3; }
+    .wordmark { font-size: 21px; }
+    .mark { width: 29px; height: 26px; }
+    h1, .chinese { font-size: 17px; }
+    .topbar .actions { gap: 6px; }
+    .help-label { display: none; }
+}
+
+@media (max-width: 660px) {
+    :root { --gutter: 10px; --gap: 10px; --pad: 13px; }
+    .side { grid-template-columns: 1fr; }
+    .side section { gap: 10px; }
+    .brand { gap: 5px; }
+    .title .divider, .title h1 { display: none; }
+    .channel-grid { grid-template-columns: repeat(2, 1fr); }
+    .channel:nth-child(odd) { border-left: none; }
+    .channel:nth-child(n+3) { border-top: 1px solid var(--line); padding-top: 18px; }
+    .toolbar h2 { font-size: 15px; gap: 5px; }
+    .toolbar .actions { gap: 5px; }
+    .mixer .toolbar button { font-size: 12px; gap: 4px; padding-inline: 7px; }
+    .mixer .toolbar button .icon { width: 15px; }
+    .record { font-size: 12px; }
+    time, code { font-size: 11px; }
+    .demo-mode { padding: 4px 7px; font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="plug" viewBox="0 0 24 24">
+        <path d="M8 7V3m8 4V3M5 7h14v4a7 7 0 0 1-14 0V7Zm7 11v4M3 7h18"/>
+    </symbol>
+    <symbol id="refresh" viewBox="0 0 24 24">
+        <path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14-4l3 5M3 14l3 5a8.5 8.5 0 0 0 14-4"/>
+    </symbol>
+    <symbol id="saveIcon" viewBox="0 0 24 24">
+        <path d="M3 5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM7 3v6h9V3M7 21v-8h10v8"/>
+    </symbol>
+    <symbol id="sliders" viewBox="0 0 24 24">
+        <path d="M5 3v9m0 5v4M12 3v3m0 5v10M19 3v11m0 5v2"/>
+        <circle cx="5" cy="14.5" r="2.5"/><circle cx="12" cy="8.5" r="2.5"/><circle cx="19" cy="16.5" r="2.5"/>
+    </symbol>
+    <symbol id="bolt" viewBox="0 0 24 24">
+        <path d="M13 2 4 14h7l-1 8 10-13h-8l1-7Z"/>
+    </symbol>
+    <symbol id="power" viewBox="0 0 24 24">
+        <path d="M12 2v9M6.5 5.5a9 9 0 1 0 11 0"/>
+    </symbol>
+    <symbol id="sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4.5"/>
+        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+    </symbol>
+    <symbol id="bulb" viewBox="0 0 24 24">
+        <path d="M9 17c0-3.8-4-4.2-4-9a7 7 0 0 1 14 0c0 4.8-4 5.2-4 9Z"/>
+        <path d="M9.5 20h5m-4 2.5h3"/>
+    </symbol>
+    <symbol id="terminal" viewBox="0 0 24 24">
+        <rect x="2.5" y="4" width="19" height="16" rx="3"/>
+        <path d="m7 9 3 3-3 3m6 0h4"/>
+    </symbol>
+    <symbol id="trash" viewBox="0 0 24 24">
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>
+    </symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5"/>
+        <path d="M9.3 9a2.7 2.7 0 1 1 4 2.4c-1.3.8-1.3 1.3-1.3 2.1M12 17h.01" />
+    </symbol>
+    <symbol id="screen" viewBox="0 0 24 24">
+        <rect x="2.5" y="4" width="19" height="13" rx="2"/>
+        <path d="M12 17v4m-4 0h8"/>
+    </symbol>
+</svg>
+
+<header class="top">
+    <div class="wrap topbar">
+        <div class="title">
+            <div class="brand">
+                <i class="mark" aria-hidden="true"></i>
+                <span class="wordmark">ASMADE</span>
+                <span class="chinese">卓兴</span>
+            </div>
+            <span class="divider"></span>
+            <h1>灯光控制台</h1>
+        </div>
+        <div class="actions">
+            <span class="demo-mode"><svg class="icon"><use href="#screen"/></svg>模拟模式</span>
+            <span class="divider"></span>
+            <button class="bare" id="instructions" aria-label="使用说明">
+                <svg class="icon"><use href="#help"/></svg><span class="help-label">使用说明</span>
+            </button>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <aside class="side">
+        <section class="card">
+            <div class="line">
+                <h2><svg class="icon"><use href="#plug"/></svg>设备连接</h2>
+                <span class="status" id="status" role="status">已连接</span>
+            </div>
+            <div class="field">
+                <span class="field-label" id="modelLabel">控制板型号</span>
+                <div class="boards" role="group" aria-labelledby="modelLabel">
+                    <button data-model="5V" aria-pressed="false">5V</button>
+                    <button data-model="24V" aria-pressed="true">24V</button>
+                </div>
+            </div>
+            <div class="field">
+                <label class="field-label" for="port">串口</label>
+                <div class="actions">
+                    <div class="port-select">
+                        <select id="port"><option>COM3</option><option>COM5</option><option>COM8</option></select>
+                        <svg class="icon"><use href="#down"/></svg>
+                    </div>
+                    <button class="icon-button" id="scan" title="重新扫描模拟串口" aria-label="重新扫描模拟串口">
+                        <svg class="icon"><use href="#refresh"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="line rate">波特率<strong>115200 bps</strong></div>
+            <button id="connect">
+                <svg class="icon"><use href="#power"/></svg><span>断开连接</span>
+            </button>
+        </section>
+        <section class="card batch">
+            <div class="line">
+                <h2><svg class="icon"><use href="#bolt"/></svg>快捷操作</h2>
+                <span class="quick-caption" id="switchScope"></span>
+            </div>
+            <div class="actions quick-switches">
+                <button id="allOn"><svg class="icon"><use href="#sun"/></svg>全部开启</button>
+                <button id="allOff"><svg class="icon"><use href="#power"/></svg>全部关闭</button>
+            </div>
+            <div>
+                <div class="line">
+                    <label for="master">统一亮度</label>
+                    <input class="number" type="number" min="0" max="255" id="masterValue" value="128" aria-label="统一亮度数值">
+                </div>
+                <input type="range" min="0" max="255" value="128" id="master">
+            </div>
+            <button class="soft" id="apply">应用到全部通道</button>
+        </section>
+    </aside>
+
+    <section class="mixer card">
+        <div class="toolbar">
+            <h2><svg class="icon"><use href="#sliders"/></svg>通道调光</h2>
+            <div class="actions">
+                <button id="read"><svg class="icon"><use href="#refresh"/></svg>读取全部</button>
+                <button class="primary" id="save"><svg class="icon"><use href="#saveIcon"/></svg>保存参数</button>
+            </div>
+        </div>
+        <div class="channel-grid" id="channels"></div>
+    </section>
+
+    <section class="console card">
+        <div class="toolbar">
+            <h2><svg class="icon"><use href="#terminal"/></svg>通信日志</h2>
+            <div class="actions">
+                <button class="bare" id="clear"><svg class="icon"><use href="#trash"/></svg>清空</button>
+                <span class="divider"></span>
+                <button class="bare" id="collapse" aria-label="收起日志" aria-expanded="true" aria-controls="records">
+                    <svg class="icon"><use href="#down"/></svg>
+                </button>
+            </div>
+        </div>
+        <div role="log" aria-label="模拟通信记录" id="records" tabindex="0"></div>
+    </section>
+</main>
+
+<template id="channelTemplate">
+    <div class="channel">
+        <div class="channel-name">
+            <svg class="icon"><use href="#bulb"/></svg><span></span>
+        </div>
+        <output class="percent" aria-hidden="true"><span></span><small>%</small></output>
+        <div class="fader">
+            <div class="scale" aria-hidden="true"></div>
+            <input type="range" min="0" max="255" step="1">
+            <i class="grip"></i>
+        </div>
+        <div class="stepper">
+            <button class="minus">−</button>
+            <input type="number" min="0" max="255" inputmode="numeric">
+            <button class="plus">+</button>
+        </div>
+        <div class="switch-row">
+            <button class="toggle" role="switch" aria-checked="true"></button>
+            <span></span>
+        </div>
+    </div>
+</template>
+
+<dialog id="guide" aria-labelledby="guideTitle">
+    <div class="toolbar">
+        <h2 id="guideTitle"><svg class="icon"><use href="#help"/></svg>使用说明</h2>
+        <form method="dialog"><button class="bare" aria-label="关闭">✕</button></form>
+    </div>
+    <p><strong>模拟连接</strong>　选择板卡和串口即可切换模拟设备。所有操作都在本机浏览器中完成。</p>
+    <p><strong>调节亮度</strong>　拖动滑块、点击加减或输入 0～255。点击“应用到全部通道”可统一设置 8 路亮度。</p>
+    <p><strong>通道开关</strong>　关闭通道会保留设定值。5V 板的开关只控制 CH5～CH8，前 4 路调至 0 即可熄灭。</p>
+    <p><strong>保存参数</strong>　按板卡和串口在当前浏览器中保存。重新打开页面时载入上一次保存的设置。</p>
+    <form method="dialog"><button class="primary">知道了</button></form>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script>
+"use strict";
+
+const byId = id => document.getElementById(id);
+const maxLevel = 255;
+const models = document.querySelectorAll("[data-model]");
+const port = byId("port");
+const master = byId("master");
+const records = byId("records");
+const devices = new Map();
+const channels = [];
+let model = "24V";
+let connected = true;
+let noticeTimer;
+
+function notify(message) {
+    const notice = byId("notice");
+    clearTimeout(noticeTimer);
+    notice.textContent = message;
+    notice.hidden = false;
+    noticeTimer = setTimeout(() => { notice.hidden = true; }, 2300);
+}
+
+function log(type, message, frame = "") {
+    const now = new Date();
+    const row = document.createElement("div");
+    const time = document.createElement("time");
+    const tag = document.createElement("span");
+    const description = document.createElement("span");
+    const bytes = document.createElement("code");
+
+    row.className = "record";
+    time.textContent = now.toTimeString().slice(0, 8) + "." +
+        String(now.getMilliseconds()).padStart(3, "0");
+    tag.className = "tag " + type;
+    tag.textContent = {system: "系统", tx: "发送", rx: "接收"}[type];
+    description.textContent = message;
+    bytes.textContent = frame;
+    row.append(time, tag, description, bytes);
+    records.append(row);
+    if (records.childElementCount > 200) records.firstElementChild.remove();
+    records.scrollTop = records.scrollHeight;
+}
+
+// 单路写入的日志按板卡协议显示高字节在前的 CRC16/MODBUS。
+function writeFrame(address, value) {
+    const data = [0x06, address, value];
+    let crc = 0xffff;
+    for (const byte of data) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; bit++) {
+            crc = (crc >>> 1) ^ ((crc & 1) ? 0xa001 : 0);
+        }
+    }
+    data.push(crc >>> 8, crc & 0xff);
+    return data.map(byte => byte.toString(16).padStart(2, "0"))
+        .join(" ").toUpperCase();
+}
+
+function deviceKey() {
+    return "asmade.demo.v1." + port.value + "." + model;
+}
+
+function canSwitch(index) {
+    return model === "24V" || index >= 4;
+}
+
+function loadDevice() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(deviceKey()));
+        if (Array.isArray(saved) && saved.length === 8 && saved.every(channel =>
+            Number.isInteger(channel?.level) && channel.level >= 0 &&
+            channel.level <= maxLevel && typeof channel.on === "boolean")) {
+            return saved;
+        }
+    } catch {
+        notify("无法读取本机参数，已使用默认值");
+    }
+
+    const levels = model === "24V" ? [184, 128, 217, 76, 158, 102, 0, 196]
+                                  : [64, 104, 150, 84, 203, 120, 180, 90];
+    return levels.map((level, index) => ({
+        level, on: !canSwitch(index) || (index !== 3 && index !== 6)
+    }));
+}
+
+function device() {
+    const key = deviceKey();
+    if (!devices.has(key)) devices.set(key, loadDevice());
+    return devices.get(key);
+}
+
+function renderChannel(index) {
+    const { level, on } = device()[index];
+    const { root, slider, number, toggle, label, percent } = channels[index];
+    const ratio = level / maxLevel;
+    const enabled = on || !canSwitch(index);
+
+    root.classList.toggle("is-off", !enabled);
+    root.style.setProperty("--glow", "rgba(247, 161, 76, " + ratio * .55 + ")");
+    root.style.setProperty("--ratio", ratio);
+    slider.style.setProperty("--level", ratio * 100 + "%");
+    slider.value = level;
+    number.value = level;
+    percent.textContent = Math.round(ratio * 100);
+    toggle.hidden = !canSwitch(index);
+    toggle.setAttribute("aria-checked", String(enabled));
+    label.textContent = canSwitch(index) ? (enabled ? "开启" : "关闭") : "仅调光";
+    root.querySelector(".minus").disabled = !connected || level === 0;
+    root.querySelector(".plus").disabled = !connected || level === maxLevel;
+}
+
+function renderPanel() {
+    document.body.classList.toggle("offline", !connected);
+    byId("status").textContent = connected ? "已连接" : "未连接";
+    byId("connect").classList.toggle("primary", !connected);
+    byId("connect").querySelector("span").textContent = connected ? "断开连接" : "连接";
+    for (const button of models) {
+        button.setAttribute("aria-pressed", String(button.dataset.model === model));
+    }
+    const is5V = model === "5V";
+    byId("switchScope").textContent = is5V ? "开关仅限 CH5–8" : "";
+    const scope = is5V ? "后四路" : "全部";
+    byId("allOn").lastChild.textContent = scope + "开启";
+    byId("allOff").lastChild.textContent = scope + "关闭";
+    document.querySelectorAll(".mixer button, .mixer input, .batch button, .batch input")
+        .forEach(control => { control.disabled = !connected; });
+    channels.forEach((channel, index) => renderChannel(index));
+}
+
+function readAll() {
+    renderPanel();
+    const count = device().filter((channel, index) => channel.on && canSwitch(index)).length;
+    const scope = model === "5V" ? "CH5–CH8 中" : "";
+    log("tx", "读取 CH1–CH8 的亮度及开关状态");
+    log("rx", "已读取 8 路亮度，" + scope + "已开启 " + count + " 路");
+}
+
+function selectDevice() {
+    if (connected) {
+        log("system", "已连接 " + model + " 灯光控制板 · " + port.value + " · 115200 bps");
+        readAll();
+    } else {
+        renderPanel();
+    }
+}
+
+function setLevel(index, level) {
+    device()[index].level = level;
+    renderChannel(index);
+}
+
+function confirmLevel(index) {
+    const level = device()[index].level;
+    const frame = writeFrame(index + 1, level);
+    const name = "CH" + (index + 1);
+    log("tx", "设置 " + name + " 亮度为 " + level, frame);
+    log("rx", name + " 亮度已确认 · " + level, frame);
+}
+
+function setSwitches(indices, on) {
+    const state = device();
+    for (const index of indices) {
+        if (!canSwitch(index)) continue;
+        state[index].on = on;
+        renderChannel(index);
+    }
+    const mask = state.reduce((bits, channel, index) => {
+        return channel.on ? bits | (1 << index) : bits;
+    }, 0);
+    const frame = writeFrame(0x09, mask);
+    const scope = indices.length === 1 ? "CH" + (indices[0] + 1) :
+        (model === "5V" ? "CH5–CH8" : "CH1–CH8");
+    const action = on ? "开启" : "关闭";
+    log("tx", action + " " + scope, frame);
+    log("rx", scope + " 已" + action, frame);
+}
+
+function bindNumber(input, currentValue, commit) {
+    input.addEventListener("change", () => {
+        const parsed = input.valueAsNumber;
+        if (!Number.isFinite(parsed)) {
+            input.value = currentValue();
+            return;
+        }
+        const level = Math.min(maxLevel, Math.max(0, Math.round(parsed)));
+        input.value = level;
+        if (parsed !== level) notify("亮度已调整为 " + level + "，有效范围为 0–255 的整数");
+        if (level !== currentValue()) commit(level);
+    });
+    input.addEventListener("keydown", event => {
+        if (event.key === "Escape") input.value = currentValue();
+        if (event.key === "Enter" || event.key === "Escape") input.blur();
+    });
+}
+
+function createScale(scale) {
+    for (let step = 0; step <= 16; step++) {
+        const tick = document.createElement("i");
+        tick.className = step % 4 ? "tick" : "tick major";
+        tick.style.bottom = step * 6.25 + "%";
+        if (step % 8 === 0) {
+            const label = document.createElement("span");
+            label.style.fontStyle = "normal";
+            label.textContent = Math.round(step * maxLevel / 16);
+            tick.append(label);
+        }
+        scale.append(tick);
+    }
+}
+
+function createChannel(index) {
+    const root = byId("channelTemplate").content.firstElementChild.cloneNode(true);
+    const name = "CH" + (index + 1);
+    const slider = root.querySelector("input[type=range]");
+    const number = root.querySelector("input[type=number]");
+    const toggle = root.querySelector(".toggle");
+    const label = root.querySelector(".switch-row span");
+    const percent = root.querySelector(".percent span");
+
+    channels.push({root, slider, number, toggle, label, percent});
+    createScale(root.querySelector(".scale"));
+    root.querySelector(".channel-name span").textContent = name;
+    slider.setAttribute("aria-label", name + " 亮度");
+    number.setAttribute("aria-label", name + " 亮度数值");
+    toggle.setAttribute("aria-label", name + " 开关");
+    slider.addEventListener("input", () => setLevel(index, slider.valueAsNumber));
+    slider.addEventListener("change", () => confirmLevel(index));
+    toggle.addEventListener("click", () => setSwitches([index], !device()[index].on));
+
+    function adjust(level) {
+        setLevel(index, level);
+        confirmLevel(index);
+    }
+
+    bindNumber(number, () => device()[index].level, adjust);
+    for (const delta of [-1, 1]) {
+        const button = root.querySelector(delta > 0 ? ".plus" : ".minus");
+        button.setAttribute("aria-label", name + (delta > 0 ? " 增加亮度" : " 降低亮度"));
+        button.addEventListener("click", () => adjust(device()[index].level + delta));
+    }
+    byId("channels").append(root);
+}
+
+function setMaster(value) {
+    master.value = value;
+    byId("masterValue").value = value;
+    master.style.setProperty("--level", value * 100 / maxLevel + "%");
+}
+
+for (const button of models) {
+    button.addEventListener("click", () => {
+        if (model === button.dataset.model) return;
+        model = button.dataset.model;
+        selectDevice();
+    });
+}
+
+port.addEventListener("change", selectDevice);
+byId("scan").addEventListener("click", () => {
+    const button = byId("scan");
+    button.disabled = true;
+    button.querySelector("svg").classList.add("spin");
+    setTimeout(() => {
+        button.disabled = false;
+        button.querySelector("svg").classList.remove("spin");
+        const ports = Array.from(port.options, option => option.value);
+        log("system", "扫描到模拟串口 " + ports.join("、"));
+        notify("发现 " + ports.length + " 个模拟串口");
+    }, 550);
+});
+
+byId("connect").addEventListener("click", () => {
+    connected = !connected;
+    if (!connected) log("system", "已断开 " + port.value);
+    selectDevice();
+});
+
+const allChannels = Array.from({length: 8}, (_, index) => index);
+byId("allOn").addEventListener("click", () => setSwitches(allChannels, true));
+byId("allOff").addEventListener("click", () => setSwitches(allChannels, false));
+master.addEventListener("input", () => setMaster(master.valueAsNumber));
+bindNumber(byId("masterValue"), () => master.valueAsNumber, setMaster);
+byId("apply").addEventListener("click", () => {
+    const level = master.valueAsNumber;
+    allChannels.forEach(index => setLevel(index, level));
+    log("tx", "批量设置 CH1–CH8 亮度为 " + level);
+    log("rx", "已确认 8 路亮度，开关状态保持原值");
+    notify("8 路亮度已设为 " + level);
+});
+
+byId("read").addEventListener("click", () => {
+    readAll();
+    notify("已读取 8 路亮度及开关状态");
+});
+byId("save").addEventListener("click", () => {
+    try {
+        localStorage.setItem(deviceKey(), JSON.stringify(device()));
+        const message = port.value + " · " + model + " 模拟参数已保存到本机";
+        log("system", message);
+        notify(message);
+    } catch {
+        log("system", "浏览器未允许本机保存");
+        notify("保存失败，请检查浏览器的本地存储权限");
+    }
+});
+
+byId("clear").addEventListener("click", () => {
+    records.replaceChildren();
+    notify("通信日志已清空");
+});
+byId("collapse").addEventListener("click", () => {
+    records.hidden = !records.hidden;
+    byId("collapse").setAttribute("aria-expanded", String(!records.hidden));
+    byId("collapse").setAttribute("aria-label", records.hidden ? "展开日志" : "收起日志");
+    if (!records.hidden) records.scrollTop = records.scrollHeight;
+});
+byId("instructions").addEventListener("click", () => byId("guide").showModal());
+
+allChannels.forEach(createChannel);
+setMaster(master.valueAsNumber);
+selectDevice();
+</script>
+</body>
+</html>

@@ -29,7 +29,7 @@ class BoardSession : public QObject
     Q_OBJECT
 
 public:
-    void start(const BoardOptions_t &options);
+    void start(const BoardOptions_t &options, const bool &canReadLights = true);
     void stop();
     bool isBusy() const;
     void readAll();

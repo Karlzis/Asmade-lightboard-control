@@ -66,6 +66,7 @@ enum Icon_e{
     PLUG,
     BOLT,
     FADERS,
+    THERMOMETER,
     TERMINAL
 };
 
@@ -95,6 +96,13 @@ QWidget *heading(const Icon_e &icon, const QString &title)
     }else if(icon == BOLT){
         painter.drawPolygon(QPolygon({{12, 1}, {3, 11}, {9, 11},
                                       {8, 19}, {17, 8}, {11, 8}}));
+    }else if(icon == THERMOMETER){
+        painter.drawRoundedRect(6, 1, 6, 14, 3, 3);
+        painter.setBrush(Qt::white);
+        painter.drawEllipse(QPoint(9, 14), 4, 4);
+        painter.drawLine(9, 7, 9, 15);
+        painter.drawLine(15, 4, 18, 4);
+        painter.drawLine(15, 8, 17, 8);
     }else if(icon == FADERS){
         painter.setBrush(Qt::white);
         for(int32_t x : {3, 10, 17}){
@@ -272,6 +280,64 @@ QWidget *ControlPanel::createActions()
     return frm;
 }
 
+QWidget *ControlPanel::createSampling()
+{
+    auto *frm    = card();
+    auto *layout = new QVBoxLayout(frm);
+    auto *title  = new QHBoxLayout;
+    auto *period = new QHBoxLayout;
+    auto *last   = new QHBoxLayout;
+
+    layout->setContentsMargins(16, 14, 16, 14);
+    title->addWidget(heading(THERMOMETER, "温度采集"));
+    title->addStretch();
+    m_lblSampling = label("未连接");
+    title->addWidget(m_lblSampling);
+    layout->addLayout(title);
+    layout->addStretch();
+    m_cbPeriod = new QComboBox;
+    m_cbPeriod->setObjectName("cbPeriod");
+    for(int32_t seconds : {1, 2, 5}){
+        m_cbPeriod->addItem(QString("%1 秒").arg(seconds), seconds * 1000);
+    }
+    period->addWidget(label("采样间隔"));
+    period->addStretch();
+    m_cbPeriod->setMinimumWidth(105);
+    period->addWidget(m_cbPeriod);
+    layout->addLayout(period);
+    layout->addStretch();
+    m_lblLast = label("--:--:--");
+    last->addWidget(label("上次采集"));
+    last->addStretch();
+    last->addWidget(m_lblLast);
+    layout->addLayout(last);
+    layout->addStretch();
+    m_pbPause = button("暂停采集", "pbPause");
+    layout->addWidget(m_pbPause);
+    m_poll.setInterval(m_cbPeriod->currentData().toInt());
+    connect(&m_poll, &QTimer::timeout, this, &ControlPanel::onSample);
+    connect(m_cbPeriod, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, [this](){
+        m_poll.setInterval(m_cbPeriod->currentData().toInt());
+    });
+    connect(m_pbPause, &QPushButton::clicked, this, [this](){
+        if(m_isPaused){
+            startSampling();
+            return;
+        }
+        m_isPaused = true;
+        m_poll.stop();
+        m_session.cancelTemperatures();
+        m_isSampling = false;
+        m_wigTemperature->breakTrend();
+        m_lblSampling->setText("已暂停");
+        m_lblSampling->setStyleSheet("color:#607489");
+        m_pbPause->setText("继续采集");
+        onTrace("系统", "已暂停温度采集");
+    });
+    return frm;
+}
+
 QWidget *ControlPanel::createChannels()
 {
     auto *frm    = card();
@@ -282,7 +348,21 @@ QWidget *ControlPanel::createChannels()
     layout->setContentsMargins(1, 1, 1, 1);
     layout->setSpacing(0);
     title->setContentsMargins(16, 9, 16, 9);
-    title->addWidget(heading(FADERS, "通道调光"));
+    m_wigLightTitle = heading(FADERS, "通道调光");
+    title->addWidget(m_wigLightTitle);
+    m_pbLighting = button("通道调光", "pbLighting");
+    m_pbMonitoring = button("温度监控", "pbMonitoring");
+    for(auto *pb : {m_pbLighting, m_pbMonitoring}){
+        pb->setCheckable(true);
+        pb->setFixedWidth(108);
+        title->addWidget(pb);
+    }
+    connect(m_pbLighting, &QPushButton::clicked, this, [this](){
+        showTemperature(false);
+    });
+    connect(m_pbMonitoring, &QPushButton::clicked, this, [this](){
+        showTemperature(true);
+    });
     m_lblStatus = label("");
     m_lblStatus->setAlignment(Qt::AlignCenter);
     m_lblStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -294,6 +374,10 @@ QWidget *ControlPanel::createChannels()
     title->addWidget(m_pbRead);
     title->addSpacing(10);
     title->addWidget(m_pbSave);
+    m_pbSample = button("↻  立即读取", "pbSample");
+    m_pbSample->setFixedWidth(108);
+    title->addWidget(m_pbSample);
+    connect(m_pbSample, &QPushButton::clicked, this, &ControlPanel::onSample);
     layout->addLayout(title);
     layout->addWidget(rule());
     m_wigChannels = new QWidget;
@@ -316,6 +400,8 @@ QWidget *ControlPanel::createChannels()
     }
     m_wigChannels->setLayout(row);
     layout->addWidget(m_wigChannels, 1);
+    m_wigTemperature = new TemperatureView(frm);
+    layout->addWidget(m_wigTemperature, 1);
     return frm;
 }
 

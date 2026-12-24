@@ -29,6 +29,8 @@ private slots:
     void initTestCase();
     void onControls();
     void onModeChange();
+    void onTemperatureMode();
+    void onRawValues();
 
 private:
     QTemporaryDir m_dir;
@@ -137,6 +139,102 @@ void ControlPanelTest::onModeChange()
     actMode->trigger();
     QTRY_VERIFY(pbRead->isEnabled());
     QCOMPARE(cbPort->count(), 3);
+}
+
+void ControlPanelTest::onTemperatureMode()
+{
+    ControlPanel panel;
+    auto *pbTemp  = panel.findChild<QPushButton *>("pbMonitoring");
+    auto *pbLight = panel.findChild<QPushButton *>("pbLighting");
+    auto *pbRead  = panel.findChild<QPushButton *>("pbRead");
+    auto *pbOnce  = panel.findChild<QPushButton *>("pbSample");
+    auto *pbPause = panel.findChild<QPushButton *>("pbPause");
+    auto *pbLink  = panel.findChild<QPushButton *>("pbConnect");
+    auto *cbRate  = panel.findChild<QComboBox *>("cbPeriod");
+    auto *teLog   = panel.findChild<QTextEdit *>();
+    auto *lblTemp = panel.findChild<QLabel *>("lblTemp1");
+    auto *wigCh6  = panel.findChild<ChannelStrip *>("ch6");
+    auto *pbPower = wigCh6->findChild<QPushButton *>("pbPower");
+    auto *sbLevel = wigCh6->findChild<QSpinBox *>();
+    auto *saBody  = panel.findChild<QScrollArea *>();
+
+    panel.setAttribute(Qt::WA_DontShowOnScreen);
+    panel.resize(1366, 768);
+    panel.show();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QVERIFY(!pbTemp->isVisible());
+    panel.findChild<QPushButton *>("pbFive")->click();
+    QTRY_VERIFY(pbTemp->isEnabled());
+    sbLevel->setValue(149);
+    QTRY_VERIFY(pbRead->isEnabled());
+    pbPower->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+
+    const auto power = pbPower->text();
+
+    teLog->clear();
+    pbTemp->click();
+    QTRY_VERIFY(pbOnce->isEnabled());
+    QVERIFY(!wigCh6->isVisible());
+    QVERIFY(lblTemp->text().contains("."));
+    QVERIFY(lblTemp->height() >= lblTemp->sizeHint().height());
+    QVERIFY(teLog->toPlainText().contains("03 11 00 8D 90"));
+    QVERIFY(teLog->toPlainText().contains("03 14 00 8E C0"));
+    QCOMPARE(saBody->horizontalScrollBar()->maximum(), 0);
+    QCOMPARE(saBody->verticalScrollBar()->maximum(), 0);
+    QTRY_VERIFY(teLog->toPlainText().count("发送") >= 8);
+    QTRY_VERIFY(pbOnce->isEnabled());
+    if(qEnvironmentVariableIsSet("ASMADE_CAPTURE")){
+        QVERIFY(panel.grab().save("temperature.png"));
+    }
+    auto *pbSensor = panel.findChild<QPushButton *>("pbSensor2");
+
+    pbSensor->click();
+    QVERIFY(pbSensor->isChecked());
+    pbSensor->click();
+    QVERIFY(!pbSensor->isChecked());
+    pbPause->click();
+    teLog->clear();
+    QTest::qWait(1150);
+    QVERIFY(teLog->toPlainText().isEmpty());
+    cbRate->setCurrentIndex(2);
+    QCOMPARE(cbRate->currentData().toInt(), 5000);
+    pbOnce->click();
+    QTRY_VERIFY(pbOnce->isEnabled());
+    QCOMPARE(teLog->toPlainText().count("发送"), 4);
+    pbPause->click();
+    QTRY_VERIFY(pbOnce->isEnabled());
+    pbLight->click();
+    QVERIFY(wigCh6->isVisible());
+    QCOMPARE(sbLevel->value(), 149);
+    QCOMPARE(pbPower->text(), power);
+    pbTemp->click();
+    pbLink->click();
+    QVERIFY(!pbOnce->isEnabled());
+    QCOMPARE(lblTemp->text(), QString("—"));
+    teLog->clear();
+    pbLink->click();
+    QTRY_VERIFY(lblTemp->text().contains("."));
+    QCOMPARE(teLog->toPlainText().count("发送"), 4);
+    pbLight->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QVERIFY(teLog->toPlainText().contains("03 01 00 80 50"));
+    pbTemp->click();
+    panel.findChild<QPushButton *>("pbFull")->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QVERIFY(!pbTemp->isVisible());
+    QVERIFY(!lblTemp->isVisible());
+}
+
+void ControlPanelTest::onRawValues()
+{
+    TemperatureView view(nullptr);
+
+    view.append({2202, 1200, -1, 0}, 1000);
+    QCOMPARE(view.findChild<QLabel *>("lblTemp1")->text(), QString("2202"));
+    QCOMPARE(view.findChild<QLabel *>("lblTemp2")->text(), QString("120.0"));
+    QCOMPARE(view.findChild<QLabel *>("lblTemp3")->text(), QString("—"));
+    QCOMPARE(view.findChild<QLabel *>("lblTemp4")->text(), QString("0.0"));
 }
 
 QTEST_MAIN(ControlPanelTest)

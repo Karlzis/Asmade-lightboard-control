@@ -49,6 +49,8 @@ ControlPanel::ControlPanel()
     side->addWidget(device, 5);
     m_wigActions = createActions();
     side->addWidget(m_wigActions, 4);
+    m_wigSampling = createSampling();
+    side->addWidget(m_wigSampling, 4);
     row->addLayout(side);
     row->addWidget(createChannels(), 1);
     layout->addLayout(row, 1);
@@ -76,6 +78,7 @@ void ControlPanel::bindSession()
 
         closeDevice();
         m_isFiveVolt = isFive;
+        m_isMonitoring = false;
         updateControls();
         if(isOpen){
             openDevice();
@@ -108,12 +111,16 @@ void ControlPanel::bindSession()
     });
     connect(&m_session, &BoardSession::sigBusy, this, [this](bool isBusy){
         updateControls();
-        if(isBusy){
+        if(isBusy && !m_isSampling){
             showStatus("正在通信…", false);
         }
     });
     connect(&m_session, &BoardSession::sigTrace, this, &ControlPanel::onTrace);
     connect(&m_session, &BoardSession::sigValue, this, &ControlPanel::onValue);
+    connect(&m_session, &BoardSession::sigTemperature,
+            this, [this](int index, int value){
+        m_readings[index] = value;
+    });
     connect(&m_session, &BoardSession::sigDone, this, &ControlPanel::onDone);
 }
 
@@ -158,7 +165,12 @@ void ControlPanel::openDevice()
     m_unknown = (1 << SWITCH_ADDRESS) - 1;
     onTrace("系统", QString("已连接 %1 %2 · %3 · 115200 bps")
             .arg(model, m_isSimulated ? "模拟控制板" : "实板", port));
-    m_session.start(m_isSimulated ? BoardOptions_t{m_isFiveVolt} : m_options);
+    const BoardOptions_t simulation{m_isFiveVolt};
+
+    m_session.start(m_isSimulated ? simulation : m_options, !m_isMonitoring);
+    if(m_isMonitoring){
+        startSampling();
+    }
 }
 
 void ControlPanel::openSimulation(const QString &port)
@@ -179,6 +191,7 @@ void ControlPanel::closeDevice()
     }
     m_isSaving = false;
     m_isConnected = false;
+    stopSampling();
     m_session.stop();
     closeSerial();
     delete m_board;
@@ -192,6 +205,21 @@ void ControlPanel::updateControls()
     const bool canSelect = m_isSimulated || !m_isConnected;
     const bool hasReply = (m_unknown != (1 << SWITCH_ADDRESS) - 1);
 
+    m_wigLightTitle->setVisible(!m_isFiveVolt);
+    m_pbLighting->setVisible(m_isFiveVolt);
+    m_pbMonitoring->setVisible(m_isFiveVolt);
+    m_pbLighting->setChecked(!m_isMonitoring);
+    m_pbMonitoring->setChecked(m_isMonitoring);
+    m_pbMonitoring->setEnabled(!m_session.isBusy() || m_isMonitoring);
+    m_pbSample->setVisible(m_isMonitoring);
+    m_pbSample->setEnabled(isReady);
+    m_pbPause->setEnabled(m_isConnected);
+    m_pbRead->setVisible(!m_isMonitoring);
+    m_pbSave->setVisible(!m_isMonitoring);
+    m_wigSampling->setVisible(m_isMonitoring);
+    m_wigTemperature->setVisible(m_isMonitoring);
+    m_wigActions->setVisible(!m_isMonitoring);
+    m_wigChannels->setVisible(!m_isMonitoring);
     m_pbFive->setEnabled(canSelect);
     m_pbFull->setEnabled(canSelect);
     m_cbPort->setEnabled(canSelect);
@@ -234,6 +262,10 @@ void ControlPanel::onValue(int address, int value)
 
 void ControlPanel::onDone(const QStringList &errors)
 {
+    if(m_isSampling){
+        finishSample(errors);
+        return;
+    }
     const auto saved = m_isSimulated ? "参数已保存到本机" : "板卡已确认保存";
     QString status = m_isSaving ? saved : "已同步";
 
@@ -288,6 +320,9 @@ void ControlPanel::showHelp()
         "模拟模式不访问真实串口，切换型号或端口会重新载入已保存的参数。\n\n"
         "拖动滑块后松开提交，或输入 0～255 后回车。统一亮度仅在点击应用后生效。"
         "5V 前四路仅调光，调至 0 可熄灭。\n\n"
+        "5V 选择温度监控可查看四路读数。暂停后可手动读取。"
+        "点击读数突出曲线，返回调光停止采集。超出协议范围时显示原始值。"
+        "空口也可能返回数据，请核实传感器接线。\n\n"
         "开关不改变亮度。确认全部通道后可点击保存参数。"
         "如遇未确认状态，请查看通信日志并重新读取全部。\n\n"
         "点击模拟模式可在 CH3 下一次写入时模拟超时或 CRC 错误。");

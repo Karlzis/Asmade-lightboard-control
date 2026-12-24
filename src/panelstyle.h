@@ -29,7 +29,14 @@ QPushButton:pressed {background:#fff0e4}
 QPushButton:focus, QSpinBox:focus, QComboBox:focus {border-color:#d67537}
 QPushButton#primary {color:white; background:#d67537; border-color:#d67537}
 QPushButton#primary:hover {background:#bd602a}
-QPushButton#apply, QPushButton:checked, QPushButton#mode {
+QPushButton#pbMonitoring, QPushButton#pbLighting {
+    border:none; border-bottom:3px solid transparent; border-radius:0;
+    color:#607084; font-size:16px; font-weight:600; background:white
+}
+QPushButton#pbMonitoring:checked, QPushButton#pbLighting:checked {
+    color:#b65720; border-bottom:3px solid #d67537
+}
+QPushButton#apply, QPushButton:checked, QPushButton#mode, QPushButton#pbPause {
     color:#be581c; background:#fff4eb; border-color:#f6bc93
 }
 QPushButton#plain, QPushButton#pbPower {

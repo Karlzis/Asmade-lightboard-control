@@ -47,7 +47,8 @@ QString errorText(const int32_t &result)
 
 }
 
-void BoardSession::start(const BoardOptions_t &options)
+void BoardSession::start(const BoardOptions_t &options,
+                         const bool &canReadLights)
 {
     stop();
     m_options = options;
@@ -59,7 +60,9 @@ void BoardSession::start(const BoardOptions_t &options)
     m_timer.setSingleShot(true);
     connect(&m_timer, &QTimer::timeout, this, &BoardSession::onTimeout,
             Qt::UniqueConnection);
-    readAll();
+    if(canReadLights){
+        readAll();
+    }
 }
 
 void BoardSession::stop()

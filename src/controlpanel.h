@@ -11,6 +11,7 @@
 
 #include "boardsession.h"
 #include "channelstrip.h"
+#include "temperatureview.h"
 
 class QComboBox;
 class QLabel;
@@ -30,6 +31,12 @@ private:
     QWidget *createHeader();
     QWidget *createDevice();
     QWidget *createActions();
+    QWidget *createSampling();
+    void showTemperature(const bool &isActive);
+    void startSampling();
+    void stopSampling();
+    void onSample();
+    void finishSample(const QStringList &errors);
     QWidget *createChannels();
     QWidget *createLog();
     void bindSession();
@@ -58,6 +65,21 @@ private:
     bool m_isConnected = false;
     bool m_isSaving = false;
     int32_t m_unknown = 0;
+    bool m_isMonitoring = false;
+    bool m_isSampling = false;
+    bool m_isPaused = false;
+    QTimer m_poll;
+    SensorValues m_readings;
+    TemperatureView *m_wigTemperature;
+    QWidget *m_wigSampling;
+    QWidget *m_wigLightTitle;
+    QPushButton *m_pbLighting;
+    QPushButton *m_pbMonitoring;
+    QPushButton *m_pbSample;
+    QPushButton *m_pbPause;
+    QComboBox *m_cbPeriod;
+    QLabel *m_lblLast;
+    QLabel *m_lblSampling;
 
     std::array<ChannelStrip *, LightboardProtocol::CHANNEL_COUNT> m_channels;
     QComboBox *m_cbPort;

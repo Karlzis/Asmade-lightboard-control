@@ -22,6 +22,7 @@ private slots:
     void onFiveVolt();
     void onFullSwitch();
     void onFault();
+    void onSensors();
 
 private:
     void attach(const bool &isFiveVolt, const QString &port);
@@ -119,6 +120,29 @@ void SimulatedBoardTest::onFullSwitch()
     QVERIFY(isDone());
     QCOMPARE(m_values[6], 180);
     QCOMPARE(m_values[SWITCH_ADDRESS], 0xA0);
+}
+
+void SimulatedBoardTest::onSensors()
+{
+    QSignalSpy sensors(&m_session, &BoardSession::sigTemperature);
+
+    attach(false, "COM5");
+    m_session.readTemperatures();
+    QVERIFY(!m_session.isBusy());
+    attach(true, "COM5");
+
+    const auto levels = m_values;
+
+    m_session.readTemperatures();
+    QVERIFY(isDone());
+    QCOMPARE(sensors.count(), SENSOR_COUNT);
+    for(int32_t i = 0; i < SENSOR_COUNT; ++i){
+        const int value = sensors[i].last().toInt();
+
+        QCOMPARE(sensors[i].first().toInt(), i);
+        QVERIFY(value>200 && value<400);
+    }
+    QCOMPARE(m_values, levels);
 }
 
 void SimulatedBoardTest::onFault()

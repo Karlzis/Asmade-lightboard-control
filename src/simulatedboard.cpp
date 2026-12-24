@@ -10,14 +10,16 @@
 #include "lightboardprotocol.h"
 
 #include <QSettings>
+#include <QTime>
 #include <QTimer>
+#include <cmath>
 #include <cstring>
 
 using namespace LightboardProtocol;
 
 SimulatedBoard::SimulatedBoard(const bool &isFiveVolt, const QString &port,
                                QObject *parent)
-    : QObject(parent)
+    : QObject(parent), m_isFiveVolt(isFiveVolt)
 {
     const QString board = isFiveVolt ? "5V" : "24V";
     const auto defaults = isFiveVolt ? "40689654cb78b45abf"
@@ -45,6 +47,34 @@ int32_t SimulatedBoard::store()
     return settings.status() == QSettings::NoError ? 0 : -1;
 }
 
+void SimulatedBoard::replyTemperature(const int32_t &address)
+{
+    if(!m_isFiveVolt){
+        emit sigFailure("设备不支持温度读取");
+        return;
+    }
+
+    constexpr int32_t bases[SENSOR_COUNT] = {348, 316, 287, 256};
+    const auto index = address - FIRST_SENSOR;
+    const double t = QTime::currentTime().msecsSinceStartOfDay() * 0.001;
+    const double wave = 9 * std::sin(t / (5 + index) + 4 * index)
+                        + 4 * std::cos(t * 0.38 + index);
+    const auto raw = static_cast<uint16_t>(bases[index] + qRound(wave));
+    SensorFrame frame = {};
+
+    if(buildSensorReply(address, raw, frame) != OK){
+        emit sigFailure("无效温度地址");
+        return;
+    }
+
+    const auto data = reinterpret_cast<const char *>(frame.data());
+    const QByteArray reply(data, SENSOR_FRAME_SIZE);
+
+    QTimer::singleShot(0, this, [this, reply](){
+        emit sigBytes(reply);
+    });
+}
+
 /*
  * 仅在收到保存命令时写入本机。故障只影响下一次 CH3 写入回复。
  * @bytes：会话生成的请求帧。
@@ -68,7 +98,7 @@ void SimulatedBoard::onSend(const QByteArray &bytes)
         return;
     }
     if(isSensor(address)){
-        emit sigFailure("设备不支持温度读取");
+        replyTemperature(address);
         return;
     }
     if(address == SAVE_ADDRESS){

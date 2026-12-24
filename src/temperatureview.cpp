@@ -25,6 +25,15 @@ enum PlotLimit_e{
     TENTHS_PER_DEGREE = 10
 };
 
+// 5V 样机空口在 2200 附近波动，保留其他超量程读数供诊断。
+bool isOpenReading(const int32_t &value)
+{
+    constexpr int32_t center = 2200;
+    constexpr int32_t margin = 20;
+
+    return value>=center-margin && value<=center+margin;
+}
+
 QString sensorColor(const int32_t &index)
 {
     static const char *const colors[SENSOR_COUNT] = {
@@ -85,12 +94,14 @@ private:
     int32_t m_step = TENTHS_PER_DEGREE;
     bool m_isRaw = false;
     bool m_hasGap = true;
+    bool m_hasData = false;
 };
 
 void TrendPlot::clear()
 {
     m_samples.clear();
     m_isRaw = false;
+    m_hasData = false;
     m_hasGap = true;
     update();
 }
@@ -151,7 +162,8 @@ void TrendPlot::updateScale()
         }
     }
     m_isRaw = (high > MAX_TENTHS);
-    if(low > high){
+    m_hasData = (low <= high);
+    if(!m_hasData){
         return;
     }
 
@@ -234,9 +246,12 @@ void TrendPlot::paintEvent(QPaintEvent *)
     painter.setRenderHint(QPainter::Antialiasing);
     font.setPixelSize(12);
     painter.setFont(font);
-    if(m_samples.isEmpty()){
+    if(!m_hasData){
+        const auto hint = m_samples.isEmpty() ? "等待采集温度数据"
+                                              : "暂无有效读数";
+
         painter.setPen(QColor("#697c92"));
-        painter.drawText(rect(), Qt::AlignCenter, "等待采集温度数据");
+        painter.drawText(rect(), Qt::AlignCenter, hint);
         return;
     }
     drawAxes(painter, plot);
@@ -262,7 +277,8 @@ TemperatureView::TemperatureView(QWidget *parent)
     layout->addLayout(cards);
     lblTitle->setObjectName("title");
     m_lblScale = new QLabel;
-    m_lblScale->setObjectName("muted");
+    m_lblScale->setObjectName("lblScale");
+    m_lblScale->setStyleSheet("color:#536378; font-size:13px");
     m_pbAll = new QPushButton;
     m_pbAll->setObjectName("plain");
     title->addWidget(lblTitle);
@@ -314,6 +330,7 @@ QWidget *TemperatureView::createSensor(const int32_t &index)
     title->addWidget(lblAddress);
     layout->addLayout(title);
     sensor.lblReading->setObjectName(QString("lblTemp%1").arg(index + 1));
+    sensor.lblUnit->setObjectName(QString("lblUnit%1").arg(index + 1));
     sensor.lblReading->setStyleSheet("font:600 30px 'Segoe UI'");
     number->addWidget(sensor.lblReading);
     number->addWidget(sensor.lblUnit);
@@ -343,6 +360,7 @@ void TemperatureView::reset()
 {
     highlight(-1);
     for(auto &sensor : m_sensors){
+        sensor.wasOpen = false;
         sensor.lblReading->setText("—");
         sensor.lblUnit->clear();
         sensor.pbCard->setToolTip({});
@@ -357,27 +375,61 @@ void TemperatureView::breakTrend()
     m_wigPlot->breakTrend();
 }
 
-void TemperatureView::append(const SensorValues &values,
-                             const int32_t &periodMs)
+void TemperatureView::renderSensor(const int32_t &index, const int32_t &value,
+                                   const QString &unit, const QString &tip)
 {
-    m_wigPlot->append(values, periodMs);
-    m_lblScale->setText(m_wigPlot->isRaw() ? "最近 60 秒 · 原始值"
-                                           : "最近 60 秒 · °C");
+    auto &sensor = m_sensors[index];
+    const auto text = readingText(value, value > MAX_TENTHS);
+    const bool hasError = (value<0 || value>MAX_TENTHS) && !sensor.wasOpen;
+
+    sensor.lblReading->setText(text);
+    sensor.lblUnit->setText(unit);
+    sensor.lblUnit->setStyleSheet(hasError ? "color:#b65720"
+                                          : "color:#607489");
+    sensor.pbCard->setToolTip(tip);
+    sensor.pbCard->setAccessibleName(QString("温度 %1，%2 %3")
+                                     .arg(index + 1).arg(text, unit));
+}
+
+/*
+ * 每路连续两次命中空口区间才确认未接入，首次命中即停止绘图。
+ * @values：原始读数，通信失败为负数。
+ * @periodMs：采样周期，单位为毫秒。
+ * 返回本轮空口、待确认和超量程状态。
+ */
+SensorSummary_t TemperatureView::append(const SensorValues &values,
+                                        const int32_t &periodMs)
+{
+    auto plotValues = values;
+    SensorSummary_t summary;
+
     for(int32_t i = 0; i < SENSOR_COUNT; ++i){
         auto &sensor = m_sensors[i];
         const auto value = values[i];
-        const bool isRaw = (value > MAX_TENTHS);
-        const auto text = readingText(value, isRaw);
-        const auto unit = value < 0 ? "读取失败" : isRaw ? "原始值" : "°C";
-        const auto tip = value < 0 ? QString("请检查通信日志")
-                                   : QString("原始值 %1").arg(value);
+        const auto tip = QString("原始值 %1").arg(value);
+        const bool wasOpen = sensor.wasOpen;
 
-        sensor.lblReading->setText(text);
-        sensor.lblUnit->setText(unit);
-        sensor.lblUnit->setStyleSheet(value<0 || isRaw ? "color:#b65720"
-                                                       : "color:#607489");
-        sensor.pbCard->setToolTip(tip);
-        sensor.pbCard->setAccessibleName(QString("温度 %1，%2 %3")
-                                         .arg(i + 1).arg(text, unit));
+        sensor.wasOpen = isOpenReading(value);
+        if(sensor.wasOpen){
+            plotValues[i] = -1;
+            if(wasOpen){
+                ++summary.missing;
+            }else{
+                summary.isChecking = true;
+            }
+            renderSensor(i, -1, wasOpen ? "未接入传感器" : "检测中",
+                         tip + "，按空口特征判断，请核对接线");
+        }else if(value < 0){
+            renderSensor(i, value, "读取失败", "请检查通信日志");
+        }else if(value > MAX_TENTHS){
+            summary.hasOutlier = true;
+            renderSensor(i, value, "原始值", tip);
+        }else{
+            renderSensor(i, value, "°C", tip);
+        }
     }
+    m_wigPlot->append(plotValues, periodMs);
+    m_lblScale->setText(m_wigPlot->isRaw() ? "最近 60 秒 · 原始值"
+                                           : "最近 60 秒 · °C");
+    return summary;
 }

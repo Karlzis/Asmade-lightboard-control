@@ -19,6 +19,12 @@ class TrendPlot;
 
 using SensorValues = std::array<int32_t, LightboardProtocol::SENSOR_COUNT>;
 
+struct SensorSummary_t{
+    int32_t missing = 0;
+    bool isChecking = false;
+    bool hasOutlier = false;
+};
+
 class TemperatureView : public QWidget
 {
     Q_OBJECT
@@ -26,17 +32,20 @@ class TemperatureView : public QWidget
 public:
     explicit TemperatureView(QWidget *parent);
     void reset();
-    void append(const SensorValues &values, const int32_t &periodMs);
+    SensorSummary_t append(const SensorValues &values, const int32_t &periodMs);
     void breakTrend();
 
 private:
     QWidget *createSensor(const int32_t &index);
     void highlight(const int32_t &index);
+    void renderSensor(const int32_t &index, const int32_t &value,
+                      const QString &unit, const QString &tip);
 
     struct SensorWidgets_t{
         QPushButton *pbCard;
         QLabel *lblReading;
         QLabel *lblUnit;
+        bool wasOpen = false;
     };
 
     std::array<SensorWidgets_t, LightboardProtocol::SENSOR_COUNT> m_sensors;

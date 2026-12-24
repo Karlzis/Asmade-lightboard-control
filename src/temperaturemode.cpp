@@ -86,21 +86,21 @@ void ControlPanel::onSample()
  */
 void ControlPanel::finishSample(const QStringList &errors)
 {
-    bool hasOutlier = false;
-
     m_isSampling = false;
     m_lblLast->setText(QTime::currentTime().toString("HH:mm:ss"));
-    m_wigTemperature->append(m_readings, m_poll.interval());
-    for(const auto &value : m_readings){
-        if(value > MAX_TENTHS){
-            hasOutlier = true;
-        }
-    }
+
+    const auto summary = m_wigTemperature->append(m_readings,
+                                                  m_poll.interval());
+
     if(!errors.isEmpty()){
         showStatus(QString("%1 路读取失败，请查看日志").arg(errors.size()),
                    true);
-    }else if(hasOutlier){
+    }else if(summary.hasOutlier){
         showStatus("读数超出协议范围，请核对换算方式", true);
+    }else if(summary.isChecking){
+        showStatus("正在确认传感器接入状态", false);
+    }else if(summary.missing > 0){
+        showStatus(QString("%1 路未接入传感器").arg(summary.missing), false);
     }else{
         showStatus(m_isSimulated ? "模拟温度" : "按协议换算 · 0.1 °C", false);
     }

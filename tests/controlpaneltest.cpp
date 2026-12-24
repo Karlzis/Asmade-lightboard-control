@@ -31,6 +31,7 @@ private slots:
     void onModeChange();
     void onTemperatureMode();
     void onRawValues();
+    void onOpenSensors();
 
 private:
     QTemporaryDir m_dir;
@@ -230,11 +231,48 @@ void ControlPanelTest::onRawValues()
 {
     TemperatureView view(nullptr);
 
-    view.append({2202, 1200, -1, 0}, 1000);
-    QCOMPARE(view.findChild<QLabel *>("lblTemp1")->text(), QString("2202"));
+    view.append({2221, 1200, -1, 0}, 1000);
+    QCOMPARE(view.findChild<QLabel *>("lblTemp1")->text(), QString("2221"));
     QCOMPARE(view.findChild<QLabel *>("lblTemp2")->text(), QString("120.0"));
     QCOMPARE(view.findChild<QLabel *>("lblTemp3")->text(), QString("—"));
     QCOMPARE(view.findChild<QLabel *>("lblTemp4")->text(), QString("0.0"));
+}
+
+void ControlPanelTest::onOpenSensors()
+{
+    TemperatureView view(nullptr);
+    auto *lblUnit2 = view.findChild<QLabel *>("lblUnit2");
+    auto *lblUnit3 = view.findChild<QLabel *>("lblUnit3");
+    auto *pbCard = view.findChild<QPushButton *>("pbSensor2");
+    auto summary = view.append({7, 2205, 2204, 608}, 1000);
+
+    QCOMPARE(summary.missing, 0);
+    QVERIFY(summary.isChecking && !summary.hasOutlier);
+    QCOMPARE(lblUnit2->text(), QString("检测中"));
+    summary = view.append({6, 2203, 2200, 607}, 1000);
+    QCOMPARE(summary.missing, 2);
+    QVERIFY(!summary.isChecking && !summary.hasOutlier);
+    QCOMPARE(lblUnit2->text(), QString("未接入传感器"));
+    QCOMPARE(lblUnit3->text(), QString("未接入传感器"));
+    QVERIFY(pbCard->toolTip().contains("2203"));
+    QCOMPARE(view.findChild<QLabel *>("lblTemp1")->text(), QString("0.6"));
+    QCOMPARE(view.findChild<QLabel *>("lblTemp2")->text(), QString("—"));
+    QCOMPARE(view.findChild<QLabel *>("lblTemp4")->text(), QString("60.7"));
+    QVERIFY(view.findChild<QLabel *>("lblScale")->text().endsWith("°C"));
+    summary = view.append({2180, 254, -1, 2220}, 1000);
+    QCOMPARE(lblUnit2->text(), QString("°C"));
+    QCOMPARE(lblUnit3->text(), QString("读取失败"));
+    QCOMPARE(summary.missing, 0);
+    summary = view.append({2220, 2179, 2200, 2180}, 1000);
+    QCOMPARE(summary.missing, 2);
+    QVERIFY(summary.hasOutlier && summary.isChecking);
+    QCOMPARE(lblUnit2->text(), QString("原始值"));
+    QCOMPARE(lblUnit3->text(), QString("检测中"));
+    view.reset();
+    summary = view.append({2200, 2200, 2200, 2200}, 1000);
+    QCOMPARE(summary.missing, 0);
+    summary = view.append({2200, 2200, 2200, 2200}, 1000);
+    QCOMPARE(summary.missing, 4);
 }
 
 QTEST_MAIN(ControlPanelTest)

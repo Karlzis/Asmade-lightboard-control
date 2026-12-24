@@ -116,17 +116,9 @@ h2 .icon { width: 21px; height: 21px; color: var(--orange); }
 
 .topbar { display: flex; align-items: center; height: var(--head); }
 .brand { gap: 10px; color: #222933; }
-.mark {
-    display: block;
-    width: 37px;
-    height: 32px;
-    position: relative;
-    background: var(--orange);
-    clip-path: polygon(0 100%, 42% 0, 63% 0, 100% 100%, 74% 100%,
-                       68% 82%, 44% 82%, 51% 63%, 61% 63%, 52% 37%, 26% 100%);
-}
 
 .wordmark {
+    color: var(--orange);
     font: 900 italic 24px/1 "Segoe UI", Arial, sans-serif;
     letter-spacing: -.9px;
 }
@@ -629,7 +621,6 @@ dialog .primary { width: 100%; }
     .record { grid-template-columns: 88px 45px 1fr; padding: 4px 0; }
     code { grid-column: 3; }
     .wordmark { font-size: 21px; }
-    .mark { width: 29px; height: 26px; }
     h1, .chinese { font-size: 17px; }
     .topbar .actions { gap: 6px; }
     .help-label { display: none; }
@@ -709,7 +700,6 @@ dialog .primary { width: 100%; }
     <div class="wrap topbar">
         <div class="title">
             <div class="brand">
-                <i class="mark" aria-hidden="true"></i>
                 <span class="wordmark">ASMADE</span>
                 <span class="chinese">卓兴</span>
             </div>

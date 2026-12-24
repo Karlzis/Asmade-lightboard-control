@@ -16,6 +16,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSerialPortInfo>
 #include <QTextEdit>
 #include <QTime>
 #include <QVBoxLayout>
@@ -91,6 +92,17 @@ void ControlPanel::bindSession()
         m_session.readAll();
     });
     connect(m_pbSave, &QPushButton::clicked, this, [this](){
+        if(!m_isSimulated){
+            const auto prompt = QString("将当前参数写入板载存储器？\n"
+                                        "保存指令数据为 0x%1。")
+                                .arg(m_options.saveByte, 2, 16, QChar('0'));
+
+            if(QMessageBox::question(this, "保存参数", prompt,
+                QMessageBox::Yes | QMessageBox::No,
+                QMessageBox::No) != QMessageBox::Yes || !m_isConnected){
+                return;
+            }
+        }
         m_isSaving = true;
         m_session.save();
     });
@@ -110,9 +122,22 @@ void ControlPanel::scanPorts()
     const auto selection = m_cbPort->currentText();
 
     m_cbPort->clear();
-    m_cbPort->addItems({"COM3", "COM5", "COM8"});
+    if(m_isSimulated){
+        m_cbPort->addItems({"COM3", "COM5", "COM8"});
+        onTrace("系统", "可用模拟串口 COM3、COM5、COM8");
+    }else{
+        const auto ports = QSerialPortInfo::availablePorts();
+
+        for(const auto &port : ports){
+            m_cbPort->addItem(port.portName());
+        }
+        const auto text = ports.isEmpty() ? "未发现串口，请接入后重新扫描"
+                                          : "选择串口后点击连接设备";
+
+        showStatus(text, ports.isEmpty());
+        onTrace("系统", text);
+    }
     m_cbPort->setCurrentText(selection);
-    onTrace("系统", "可用模拟串口 COM3、COM5、COM8");
     updateControls();
 }
 
@@ -121,6 +146,23 @@ void ControlPanel::openDevice()
     const auto port  = m_cbPort->currentText();
     const auto model = m_isFiveVolt ? "5V" : "24V";
 
+    if(port.isEmpty() || m_isConnected){
+        return;
+    }
+    if(m_isSimulated){
+        openSimulation(port);
+    }else if(openSerial(port) != 0){
+        return;
+    }
+    m_isConnected = true;
+    m_unknown = (1 << SWITCH_ADDRESS) - 1;
+    onTrace("系统", QString("已连接 %1 %2 · %3 · 115200 bps")
+            .arg(model, m_isSimulated ? "模拟控制板" : "实板", port));
+    m_session.start(m_isSimulated ? BoardOptions_t{m_isFiveVolt} : m_options);
+}
+
+void ControlPanel::openSimulation(const QString &port)
+{
     m_board = new SimulatedBoard(m_isFiveVolt, port, this);
     connect(&m_session, &BoardSession::sigSend,
             m_board, &SimulatedBoard::onSend);
@@ -128,11 +170,6 @@ void ControlPanel::openDevice()
             &m_session, &BoardSession::onBytes);
     connect(m_board, &SimulatedBoard::sigFailure,
             &m_session, &BoardSession::onFailure);
-    m_isConnected = true;
-    m_unknown = (1 << SWITCH_ADDRESS) - 1;
-    onTrace("系统", QString("已连接 %1 模拟控制板 · %2 · 115200 bps")
-            .arg(model).arg(port));
-    m_session.start({m_isFiveVolt});
 }
 
 void ControlPanel::closeDevice()
@@ -143,6 +180,7 @@ void ControlPanel::closeDevice()
     m_isSaving = false;
     m_isConnected = false;
     m_session.stop();
+    closeSerial();
     delete m_board;
     m_board = nullptr;
     showStatus("请连接设备", false);
@@ -151,7 +189,13 @@ void ControlPanel::closeDevice()
 void ControlPanel::updateControls()
 {
     const bool isReady = m_isConnected && !m_session.isBusy();
+    const bool canSelect = m_isSimulated || !m_isConnected;
+    const bool hasReply = (m_unknown != (1 << SWITCH_ADDRESS) - 1);
 
+    m_pbFive->setEnabled(canSelect);
+    m_pbFull->setEnabled(canSelect);
+    m_cbPort->setEnabled(canSelect);
+    m_pbScan->setEnabled(canSelect);
     m_lblConnection->setText(m_isConnected ? "●  已连接" : "○  未连接");
     m_lblConnection->setStyleSheet(m_isConnected ? "color:#19805c"
                                                  : "color:#7c8998");
@@ -161,8 +205,8 @@ void ControlPanel::updateControls()
     m_pbOff->setText(m_isFiveVolt ? "后四路关闭" : "全部关闭");
     m_pbSave->setEnabled(isReady && m_unknown==0);
     m_pbRead->setEnabled(isReady);
-    m_wigActions->setEnabled(isReady);
-    m_wigChannels->setEnabled(isReady);
+    m_wigActions->setEnabled(isReady && hasReply);
+    m_wigChannels->setEnabled(isReady && hasReply);
     if(!m_isConnected){
         for(int32_t i = 0; i < CHANNEL_COUNT; ++i){
             m_channels[i]->reset(!m_isFiveVolt || i>=CHANNEL_COUNT/2);
@@ -190,7 +234,8 @@ void ControlPanel::onValue(int address, int value)
 
 void ControlPanel::onDone(const QStringList &errors)
 {
-    QString status = m_isSaving ? "参数已保存到本机" : "已同步";
+    const auto saved = m_isSimulated ? "参数已保存到本机" : "板卡已确认保存";
+    QString status = m_isSaving ? saved : "已同步";
 
     if(!errors.isEmpty()){
         status = errors.size() == 1 ? errors.first()
@@ -238,6 +283,8 @@ void ControlPanel::onTrace(const QString &type, const QString &message,
 void ControlPanel::showHelp()
 {
     QMessageBox::information(this, "使用说明",
+        "右上角切换模式。实板模式下选择型号和串口，确认板卡参数后连接。"
+        "更换设备前请先断开。\n\n"
         "模拟模式不访问真实串口，切换型号或端口会重新载入已保存的参数。\n\n"
         "拖动滑块后松开提交，或输入 0～255 后回车。统一亮度仅在点击应用后生效。"
         "5V 前四路仅调光，调至 0 可熄灭。\n\n"

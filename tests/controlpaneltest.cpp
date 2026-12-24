@@ -9,10 +9,14 @@
 #include "controlpanel.h"
 
 #include <QtTest>
+#include <QAction>
+#include <QComboBox>
+#include <QDialog>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSerialPort>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTextEdit>
@@ -24,6 +28,7 @@ class ControlPanelTest : public QObject
 private slots:
     void initTestCase();
     void onControls();
+    void onModeChange();
 
 private:
     QTemporaryDir m_dir;
@@ -101,6 +106,37 @@ void ControlPanelTest::onControls()
     panel.findChild<QPushButton *>("apply")->click();
     QTRY_VERIFY(pbRead->isEnabled());
     QCOMPARE(sbLevel->value(), 100);
+}
+
+void ControlPanelTest::onModeChange()
+{
+    ControlPanel panel;
+    auto *actMode  = panel.findChild<QAction *>("actMode");
+    auto *pbRead   = panel.findChild<QPushButton *>("pbRead");
+    auto *pbToggle = panel.findChild<QPushButton *>("pbConnect");
+    auto *cbPort   = panel.findChild<QComboBox *>("cbPort");
+
+    actMode->trigger();
+    QVERIFY(!pbRead->isEnabled());
+    QVERIFY(!panel.findChild<QSerialPort *>());
+    if(cbPort->count() == 0){
+        QVERIFY(!pbToggle->isEnabled());
+        cbPort->addItem("TEST");
+        pbToggle->setEnabled(true);
+    }
+    QTimer::singleShot(0, &panel, [](){
+        auto *wig = QApplication::activeModalWidget();
+        auto *dialog = qobject_cast<QDialog *>(wig);
+
+        QVERIFY(dialog);
+        dialog->reject();
+    });
+    pbToggle->click();
+    QVERIFY(!panel.findChild<QSerialPort *>());
+    QVERIFY(!pbRead->isEnabled());
+    actMode->trigger();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QCOMPARE(cbPort->count(), 3);
 }
 
 QTEST_MAIN(ControlPanelTest)

@@ -125,6 +125,11 @@ QWidget *ControlPanel::createHeader()
     auto *pbHelp   = button("ⓘ  使用说明", "plain");
     auto *pbMode   = button("模拟模式", "mode");
     auto *menu     = new QMenu(pbMode);
+    auto *actMode  = menu->addAction("切换到实板串口");
+
+    actMode->setObjectName("actMode");
+    menu->addSeparator();
+
     auto *actCrc   = menu->addAction("下一次 CH3 写入模拟 CRC 错误");
     auto *actDelay = menu->addAction("下一次 CH3 写入模拟超时");
 
@@ -148,8 +153,20 @@ QWidget *ControlPanel::createHeader()
         actCrc->setEnabled(m_board != nullptr);
         actDelay->setEnabled(m_board != nullptr);
     });
-    connect(menu, &QMenu::triggered, this, [this, actCrc](QAction *action){
-        if(m_board){
+    connect(actMode, &QAction::triggered, this, [this, pbMode, actMode](){
+        closeDevice();
+        m_isSimulated = !m_isSimulated;
+        pbMode->setText(m_isSimulated ? "模拟模式" : "实板串口");
+        actMode->setText(m_isSimulated ? "切换到实板串口" : "切换到模拟模式");
+        m_cbPort->clear();
+        scanPorts();
+        if(m_isSimulated){
+            openDevice();
+        }
+    });
+    connect(menu, &QMenu::triggered, this,
+            [this, actCrc, actDelay](QAction *action){
+        if(m_board && (action==actCrc || action==actDelay)){
             m_board->setFault(action == actCrc ? SimulatedBoard::BAD_CRC
                                                : SimulatedBoard::TIMEOUT);
             onTrace("系统", action->text());

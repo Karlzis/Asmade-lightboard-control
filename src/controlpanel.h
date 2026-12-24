@@ -16,6 +16,7 @@ class QComboBox;
 class QLabel;
 class QPushButton;
 class QTextEdit;
+class QSerialPort;
 class SimulatedBoard;
 
 class ControlPanel : public QWidget
@@ -34,6 +35,10 @@ private:
     void bindSession();
     void scanPorts();
     void openDevice();
+    void openSimulation(const QString &port);
+    int32_t openSerial(const QString &port);
+    void closeSerial();
+    void serialFailure(const QString &reason);
     void closeDevice();
     void updateControls();
     void onValue(int address, int value);
@@ -44,6 +49,10 @@ private:
     void showStatus(const QString &text, const bool &isError);
 
     BoardSession m_session;
+    BoardOptions_t m_options;
+    QSerialPort *m_serial = nullptr;
+    bool m_hasTwoStops = false;
+    bool m_isSimulated = true;
     SimulatedBoard *m_board = nullptr;
     bool m_isFiveVolt = false;
     bool m_isConnected = false;

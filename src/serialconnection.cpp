@@ -94,6 +94,7 @@ bool confirmPort(const QString &port, BoardOptions_t &options,
 int32_t ControlPanel::openSerial(const QString &port)
 {
     m_options.isFiveVolt = m_isFiveVolt;
+    m_options.isSerial = true;
     if(!confirmPort(port, m_options, m_hasTwoStops, this)){
         return -1;
     }

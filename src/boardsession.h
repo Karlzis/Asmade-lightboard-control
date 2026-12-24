@@ -21,6 +21,7 @@ struct BoardOptions_t{
     uint8_t saveByte = 0;
     int32_t timeout  = 500;
     bool isHighFirst = false;
+    bool isSerial = false;
 };
 
 class BoardSession : public QObject
@@ -68,11 +69,14 @@ private:
     bool canStart() const;
     void begin();
     void sendNext();
+    void onSendReady();
     void accept(const uint8_t &value);
     void finishTask();
     void onTimeout();
 
     bool m_isOpen = false;
+    bool m_hasRetried = false;
+    QTimer m_gap;
     BoardOptions_t m_options;
     QQueue<Task_t> m_tasks;
     QTimer m_timer;

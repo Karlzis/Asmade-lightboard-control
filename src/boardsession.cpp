@@ -49,6 +49,10 @@ void BoardSession::start(const BoardOptions_t &options)
     stop();
     m_options = options;
     m_isOpen  = true;
+    m_gap.setSingleShot(true);
+    m_gap.setTimerType(Qt::PreciseTimer);
+    connect(&m_gap, &QTimer::timeout, this, &BoardSession::onSendReady,
+            Qt::UniqueConnection);
     m_timer.setSingleShot(true);
     connect(&m_timer, &QTimer::timeout, this, &BoardSession::onTimeout,
             Qt::UniqueConnection);
@@ -58,6 +62,7 @@ void BoardSession::start(const BoardOptions_t &options)
 void BoardSession::stop()
 {
     m_isOpen = false;
+    m_gap.stop();
     m_timer.stop();
     m_tasks.clear();
     m_buffer.clear();
@@ -140,11 +145,23 @@ void BoardSession::begin()
     sendNext();
 }
 
+void BoardSession::sendNext()
+{
+    constexpr int32_t frameGapMs = 30;
+
+    m_hasRetried = false;
+    if(m_options.isSerial){
+        m_gap.start(frameGapMs);
+    }else{
+        onSendReady();
+    }
+}
+
 /*
- * 一个任务可包含多个步骤，同一时刻只发出一个请求。
+ * 等待帧间间隔结束后再发送，回复超时从本次发送开始计时。
  * 无返回值。
  */
-void BoardSession::sendNext()
+void BoardSession::onSendReady()
 {
     const auto &task   = m_tasks.head();
     const bool isWrite = (task.step==WRITE || task.step==SAVE);
@@ -204,6 +221,13 @@ void BoardSession::onBytes(const QByteArray &bytes)
         m_timer.stop();
         if(!m_buffer.isEmpty()){
             emit sigTrace("系统", "忽略多余字节", m_buffer);
+        }
+        if(code==BOARD_REJECTED && m_options.isSerial && !m_hasRetried
+            && m_request.front()==READ_REGISTER){
+            m_hasRetried = true;
+            emit sigTrace("系统", name + " · 板卡拒绝，重读一次", {});
+            m_gap.start();
+            return;
         }
         if(code != OK){
             onFailure(errorText(code));

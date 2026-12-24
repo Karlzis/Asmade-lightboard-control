@@ -34,6 +34,7 @@ private slots:
     void cleanup();
     void onPartialFailure();
     void onLateReply();
+    void onSerialGap();
     void onMaskedSwitch();
     void onTimeout();
     void onDisconnect();
@@ -112,6 +113,26 @@ void BoardSessionTest::onLateReply()
     QCOMPARE(m_spyDone.size(), 1);
     QVERIFY(m_spyDone.first().first().toStringList().isEmpty());
     QCOMPARE(m_spyValue.first().last().toInt(), 100);
+}
+
+void BoardSessionTest::onSerialGap()
+{
+    BoardOptions_t options;
+    const auto rejected = QByteArray::fromHex("ff01005080");
+
+    options.isSerial = true;
+    m_session.start(options);
+    QCOMPARE(m_spySend.count(), 0);
+    QVERIFY(m_spySend.wait(1000));
+    m_session.onBytes(rejected);
+    QVERIFY(m_spySend.wait(1000));
+    QCOMPARE(m_spySend.at(0), m_spySend.at(1));
+    m_session.onBytes(rejected);
+    QVERIFY(m_spySend.wait(1000));
+    QCOMPARE(m_spySend.last().first().toByteArray(), response(2, 0));
+    m_session.onBytes(response(2, 0));
+    m_session.stop();
+    QVERIFY(!m_spySend.wait(100));
 }
 
 void BoardSessionTest::onMaskedSwitch()

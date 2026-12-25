@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(AsmadeLightboardControl VERSION 0.1.0 LANGUAGES CXX)
+project(AsmadeLightboardControl VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,6 +28,11 @@ target_link_libraries(control_panel PUBLIC
     board_session simulated_board Qt5::Widgets Qt5::SerialPort)
 add_executable(AsmadeLightboard WIN32 src/main.cpp)
 target_link_libraries(AsmadeLightboard PRIVATE control_panel)
+if(WIN32)
+    enable_language(RC)
+    configure_file(src/version.rc.in version.rc @ONLY)
+    target_sources(AsmadeLightboard PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version.rc")
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

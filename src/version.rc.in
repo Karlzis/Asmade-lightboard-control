@@ -1,0 +1,36 @@
+/**
+ * @file src/version.rc.in
+ * @brief 功能：使用项目版本号生成 Windows 程序的文件属性。
+ * @author Codex
+ * @date 2026-12-24
+ * CopyRight (C) Asmade
+ */
+
+#pragma code_page(65001)
+#include <winver.h>
+
+#define APP_VERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,\
+                    @PROJECT_VERSION_PATCH@,0
+
+1 VERSIONINFO
+FILEVERSION APP_VERSION
+PRODUCTVERSION APP_VERSION
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404B0"
+        BEGIN
+            VALUE "FileDescription", "ASMADE 卓兴灯光控制台"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "OriginalFilename", "AsmadeLightboard.exe"
+            VALUE "ProductName", "ASMADE 卓兴灯光控制台"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0804, 1200
+    END
+END

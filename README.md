@@ -7,7 +7,9 @@
 四路读数和最近 60 秒的趋势。软件会识别空口，避免空口读数干扰曲线，
 重新接入并读到有效温度后自动恢复显示。
 
-[设计文档](docs/design.md) · [交互原型](demo/index.html)（下载后用浏览器打开）
+[下载 Windows 64 位正式版 v1.0.0](https://github.com/Karlzis/Asmade-lightboard-control/releases/download/v1.0.0/AsmadeLightboard-v1.0.0-win64.zip)
+· [发布说明](https://github.com/Karlzis/Asmade-lightboard-control/releases/tag/v1.0.0)
+· [设计文档](docs/design.md) · [交互原型](demo/index.html)
 
 ## 使用
 

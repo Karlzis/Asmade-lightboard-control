@@ -7,6 +7,7 @@
  */
 
 #include "controlpanel.h"
+#include "diagnosticview.h"
 #include "panelstyle.h"
 #include "simulatedboard.h"
 
@@ -51,6 +52,8 @@ ControlPanel::ControlPanel()
     side->addWidget(m_wigActions, 4);
     m_wigSampling = createSampling();
     side->addWidget(m_wigSampling, 4);
+    m_wigDiagnosticInfo = createDiagnosticInfo();
+    side->addWidget(m_wigDiagnosticInfo, 4);
     row->addLayout(side);
     row->addWidget(createChannels(), 1);
     layout->addLayout(row, 1);
@@ -78,7 +81,7 @@ void ControlPanel::bindSession()
 
         closeDevice();
         m_isFiveVolt = isFive;
-        m_isMonitoring = false;
+        m_view = LIGHTING;
         updateControls();
         if(isOpen){
             openDevice();
@@ -122,6 +125,8 @@ void ControlPanel::bindSession()
         m_readings[index] = value;
     });
     connect(&m_session, &BoardSession::sigDone, this, &ControlPanel::onDone);
+    connect(&m_session, &BoardSession::sigDiagnostic,
+            m_wigDiagnostics, &DiagnosticView::onReading);
 }
 
 void ControlPanel::scanPorts()
@@ -167,9 +172,11 @@ void ControlPanel::openDevice()
             .arg(model, m_isSimulated ? "模拟控制板" : "实板", port));
     const BoardOptions_t simulation{m_isFiveVolt};
 
-    m_session.start(m_isSimulated ? simulation : m_options, !m_isMonitoring);
-    if(m_isMonitoring){
+    m_session.start(m_isSimulated ? simulation : m_options, m_view==LIGHTING);
+    if(m_view == TEMPERATURE){
         startSampling();
+    }else if(m_view == DIAGNOSTICS){
+        showStatus("点击读取诊断，获取本次数据", false);
     }
 }
 
@@ -192,6 +199,7 @@ void ControlPanel::closeDevice()
     m_isSaving = false;
     m_isConnected = false;
     stopSampling();
+    resetDiagnostics();
     m_session.stop();
     closeSerial();
     delete m_board;
@@ -199,27 +207,104 @@ void ControlPanel::closeDevice()
     showStatus("请连接设备", false);
 }
 
+/*
+ * 切出温度页时停止轮询。诊断页仅响应手动读取，不自动读取灯光。
+ * @view：要显示的页面。
+ * 无返回值。
+ */
+void ControlPanel::showView(const View_e &view)
+{
+    if(view==m_view || !m_isFiveVolt
+        || (m_session.isBusy() && m_view!=TEMPERATURE)){
+        updateControls();
+        return;
+    }
+    if(m_view == TEMPERATURE){
+        stopSampling();
+    }else if(m_view == DIAGNOSTICS){
+        resetDiagnostics();
+    }
+    m_view = view;
+    if(!m_isConnected){
+        showStatus("请连接设备", false);
+    }else if(view == TEMPERATURE){
+        startSampling();
+    }else if(view == DIAGNOSTICS){
+        showStatus("点击读取诊断，获取本次数据", false);
+    }else if(m_unknown == (1 << SWITCH_ADDRESS) - 1){
+        m_session.readAll();
+    }else{
+        const bool hasError = (m_unknown != 0);
+
+        showStatus(hasError ? "请重新读取全部" : "已返回调光", hasError);
+    }
+    updateControls();
+}
+
+void ControlPanel::resetDiagnostics()
+{
+    m_wigDiagnostics->clear();
+    m_lblDiagTime->setText("--:--:--");
+    m_lblDiagCount->setText("未读取");
+}
+
+void ControlPanel::onReadDiagnostics()
+{
+    if(!m_isConnected || m_view!=DIAGNOSTICS || m_session.isBusy()){
+        return;
+    }
+    resetDiagnostics();
+    m_lblDiagCount->setText("读取中…");
+    m_session.readDiagnostics();
+}
+
+void ControlPanel::finishDiagnostics(const QStringList &errors)
+{
+    const int32_t count = m_wigDiagnostics->count();
+    const auto text = errors.isEmpty()
+        ? QString(m_isSimulated ? "模拟诊断读取完成" : "诊断读取完成")
+        : QString("%1 项读取失败，请查看日志").arg(errors.size());
+
+    m_lblDiagTime->setText(QTime::currentTime().toString("HH:mm:ss"));
+    m_lblDiagCount->setText(QString("%1 / %2 项")
+                            .arg(count - errors.size()).arg(count));
+    showStatus(text, !errors.isEmpty());
+    onTrace("系统", text);
+}
+
 void ControlPanel::updateControls()
 {
     const bool isReady = m_isConnected && !m_session.isBusy();
     const bool canSelect = m_isSimulated || !m_isConnected;
     const bool hasReply = (m_unknown != (1 << SWITCH_ADDRESS) - 1);
+    const bool isLighting = (m_view == LIGHTING);
+    const bool isMonitoring = (m_view == TEMPERATURE);
+    const bool isDiagnostic = (m_view == DIAGNOSTICS);
+    const bool canNavigate = !m_session.isBusy() || isMonitoring;
 
     m_wigLightTitle->setVisible(!m_isFiveVolt);
     m_pbLighting->setVisible(m_isFiveVolt);
     m_pbMonitoring->setVisible(m_isFiveVolt);
-    m_pbLighting->setChecked(!m_isMonitoring);
-    m_pbMonitoring->setChecked(m_isMonitoring);
-    m_pbMonitoring->setEnabled(!m_session.isBusy() || m_isMonitoring);
-    m_pbSample->setVisible(m_isMonitoring);
-    m_pbSample->setEnabled(isReady);
-    m_pbPause->setEnabled(m_isConnected);
-    m_pbRead->setVisible(!m_isMonitoring);
-    m_pbSave->setVisible(!m_isMonitoring);
-    m_wigSampling->setVisible(m_isMonitoring);
-    m_wigTemperature->setVisible(m_isMonitoring);
-    m_wigActions->setVisible(!m_isMonitoring);
-    m_wigChannels->setVisible(!m_isMonitoring);
+    m_pbDiagnostics->setVisible(m_isFiveVolt);
+    m_pbLighting->setChecked(isLighting);
+    m_pbMonitoring->setChecked(isMonitoring);
+    m_pbDiagnostics->setChecked(isDiagnostic);
+    m_pbLighting->setEnabled(canNavigate);
+    m_pbMonitoring->setEnabled(canNavigate);
+    m_pbDiagnostics->setEnabled(canNavigate);
+    m_pbSample->setVisible(isMonitoring);
+    m_pbSample->setEnabled(isReady && isMonitoring);
+    m_pbPause->setEnabled(m_isConnected && isMonitoring);
+    m_pbDiagnose->setVisible(isDiagnostic);
+    m_pbDiagnose->setEnabled(isReady && isDiagnostic);
+    m_pbRead->setVisible(isLighting);
+    m_pbSave->setVisible(isLighting);
+    m_wigSampling->setVisible(isMonitoring);
+    m_wigTemperature->setVisible(isMonitoring);
+    m_wigDiagnosticInfo->setVisible(isDiagnostic);
+    m_wigDiagnostics->setVisible(isDiagnostic);
+    m_wigActions->setVisible(isLighting);
+    m_wigChannels->setVisible(isLighting);
     m_pbFive->setEnabled(canSelect);
     m_pbFull->setEnabled(canSelect);
     m_cbPort->setEnabled(canSelect);
@@ -231,10 +316,10 @@ void ControlPanel::updateControls()
     m_pbConnect->setEnabled(m_cbPort->count() > 0);
     m_pbOn->setText(m_isFiveVolt ? "后四路开启" : "全部开启");
     m_pbOff->setText(m_isFiveVolt ? "后四路关闭" : "全部关闭");
-    m_pbSave->setEnabled(isReady && m_unknown==0);
-    m_pbRead->setEnabled(isReady);
-    m_wigActions->setEnabled(isReady && hasReply);
-    m_wigChannels->setEnabled(isReady && hasReply);
+    m_pbSave->setEnabled(isLighting && isReady && m_unknown==0);
+    m_pbRead->setEnabled(isLighting && isReady);
+    m_wigActions->setEnabled(isLighting && isReady && hasReply);
+    m_wigChannels->setEnabled(isLighting && isReady && hasReply);
     if(!m_isConnected){
         for(int32_t i = 0; i < CHANNEL_COUNT; ++i){
             m_channels[i]->reset(!m_isFiveVolt || i>=CHANNEL_COUNT/2);
@@ -262,6 +347,10 @@ void ControlPanel::onValue(int address, int value)
 
 void ControlPanel::onDone(const QStringList &errors)
 {
+    if(m_view == DIAGNOSTICS){
+        finishDiagnostics(errors);
+        return;
+    }
     if(m_isSampling){
         finishSample(errors);
         return;
@@ -323,6 +412,8 @@ void ControlPanel::showHelp()
         "5V 选择温度监控可查看四路读数。暂停后可手动读取。"
         "点击读数突出曲线，返回调光停止采集。超出协议范围时显示原始值。"
         "连续两次读到 2180～2220 时推定未接入，原始值可在日志中查看。\n\n"
+        "5V 设备诊断按次读取电压、报警码和八路反馈。反馈显示原始值，"
+        "报警码含义和电压换算仍需实板核实。\n\n"
         "开关不改变亮度。确认全部通道后可点击保存参数。"
         "如遇未确认状态，请查看通信日志并重新读取全部。\n\n"
         "点击模拟模式可在 CH3 下一次写入时模拟超时或 CRC 错误。");

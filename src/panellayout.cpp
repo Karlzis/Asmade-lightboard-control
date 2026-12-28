@@ -7,6 +7,7 @@
  */
 
 #include "controlpanel.h"
+#include "diagnosticview.h"
 #include "simulatedboard.h"
 
 #include <QButtonGroup>
@@ -338,6 +339,35 @@ QWidget *ControlPanel::createSampling()
     return frm;
 }
 
+QWidget *ControlPanel::createDiagnosticInfo()
+{
+    auto *frm     = card();
+    auto *layout  = new QVBoxLayout(frm);
+    auto *time    = new QHBoxLayout;
+    auto *count   = new QHBoxLayout;
+    auto *lblHint = label("电压按毫伏换算，待实板核实。\n"
+                          "报警码和通道反馈保留原始值。");
+
+    layout->setContentsMargins(16, 14, 16, 14);
+    layout->addWidget(heading(BOLT, "单次诊断"), 0, Qt::AlignLeft);
+    layout->addStretch();
+    m_lblDiagTime = label("--:--:--", "lblDiagTime");
+    time->addWidget(label("上次读取"));
+    time->addStretch();
+    time->addWidget(m_lblDiagTime);
+    layout->addLayout(time);
+    layout->addStretch();
+    m_lblDiagCount = label("未读取", "lblDiagCount");
+    count->addWidget(label("成功读取"));
+    count->addStretch();
+    count->addWidget(m_lblDiagCount);
+    layout->addLayout(count);
+    layout->addStretch();
+    layout->addWidget(rule());
+    layout->addWidget(lblHint);
+    return frm;
+}
+
 QWidget *ControlPanel::createChannels()
 {
     auto *frm    = card();
@@ -352,16 +382,20 @@ QWidget *ControlPanel::createChannels()
     title->addWidget(m_wigLightTitle);
     m_pbLighting = button("通道调光", "pbLighting");
     m_pbMonitoring = button("温度监控", "pbMonitoring");
-    for(auto *pb : {m_pbLighting, m_pbMonitoring}){
+    m_pbDiagnostics = button("设备诊断", "pbDiagnostics");
+    for(auto *pb : {m_pbLighting, m_pbMonitoring, m_pbDiagnostics}){
         pb->setCheckable(true);
         pb->setFixedWidth(108);
         title->addWidget(pb);
     }
     connect(m_pbLighting, &QPushButton::clicked, this, [this](){
-        showTemperature(false);
+        showView(LIGHTING);
     });
     connect(m_pbMonitoring, &QPushButton::clicked, this, [this](){
-        showTemperature(true);
+        showView(TEMPERATURE);
+    });
+    connect(m_pbDiagnostics, &QPushButton::clicked, this, [this](){
+        showView(DIAGNOSTICS);
     });
     m_lblStatus = label("");
     m_lblStatus->setAlignment(Qt::AlignCenter);
@@ -378,6 +412,11 @@ QWidget *ControlPanel::createChannels()
     m_pbSample->setFixedWidth(108);
     title->addWidget(m_pbSample);
     connect(m_pbSample, &QPushButton::clicked, this, &ControlPanel::onSample);
+    m_pbDiagnose = button("↻  读取诊断", "pbDiagnose");
+    m_pbDiagnose->setFixedWidth(108);
+    title->addWidget(m_pbDiagnose);
+    connect(m_pbDiagnose, &QPushButton::clicked,
+            this, &ControlPanel::onReadDiagnostics);
     layout->addLayout(title);
     layout->addWidget(rule());
     m_wigChannels = new QWidget;
@@ -402,6 +441,8 @@ QWidget *ControlPanel::createChannels()
     layout->addWidget(m_wigChannels, 1);
     m_wigTemperature = new TemperatureView(frm);
     layout->addWidget(m_wigTemperature, 1);
+    m_wigDiagnostics = new DiagnosticView(frm);
+    layout->addWidget(m_wigDiagnostics, 1);
     return frm;
 }
 

@@ -19,6 +19,7 @@ class QPushButton;
 class QTextEdit;
 class QSerialPort;
 class SimulatedBoard;
+class DiagnosticView;
 
 class ControlPanel : public QWidget
 {
@@ -28,11 +29,21 @@ public:
     ControlPanel();
 
 private:
+    enum View_e{
+        LIGHTING,
+        TEMPERATURE,
+        DIAGNOSTICS
+    };
+
     QWidget *createHeader();
     QWidget *createDevice();
     QWidget *createActions();
     QWidget *createSampling();
-    void showTemperature(const bool &isActive);
+    QWidget *createDiagnosticInfo();
+    void showView(const View_e &view);
+    void resetDiagnostics();
+    void onReadDiagnostics();
+    void finishDiagnostics(const QStringList &errors);
     void startSampling();
     void stopSampling();
     void onSample();
@@ -65,7 +76,7 @@ private:
     bool m_isConnected = false;
     bool m_isSaving = false;
     int32_t m_unknown = 0;
-    bool m_isMonitoring = false;
+    View_e m_view = LIGHTING;
     bool m_isSampling = false;
     bool m_isPaused = false;
     QTimer m_poll;
@@ -80,6 +91,12 @@ private:
     QComboBox *m_cbPeriod;
     QLabel *m_lblLast;
     QLabel *m_lblSampling;
+    DiagnosticView *m_wigDiagnostics;
+    QWidget *m_wigDiagnosticInfo;
+    QPushButton *m_pbDiagnostics;
+    QPushButton *m_pbDiagnose;
+    QLabel *m_lblDiagCount;
+    QLabel *m_lblDiagTime;
 
     std::array<ChannelStrip *, LightboardProtocol::CHANNEL_COUNT> m_channels;
     QComboBox *m_cbPort;

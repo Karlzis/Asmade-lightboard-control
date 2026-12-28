@@ -7,6 +7,7 @@
  */
 
 #include "controlpanel.h"
+#include "diagnosticview.h"
 
 #include <QtTest>
 #include <QAction>
@@ -30,6 +31,8 @@ private slots:
     void onControls();
     void onModeChange();
     void onTemperatureMode();
+    void onDiagnostics();
+    void onDiagnosticErrors();
     void onRawValues();
     void onOpenSensors();
 
@@ -225,6 +228,92 @@ void ControlPanelTest::onTemperatureMode()
     QTRY_VERIFY(pbRead->isEnabled());
     QVERIFY(!pbTemp->isVisible());
     QVERIFY(!lblTemp->isVisible());
+}
+
+void ControlPanelTest::onDiagnostics()
+{
+    ControlPanel panel;
+    auto *pbDiag = panel.findChild<QPushButton *>("pbDiagnostics");
+    auto *pbOnce = panel.findChild<QPushButton *>("pbDiagnose");
+    auto *pbTemp = panel.findChild<QPushButton *>("pbMonitoring");
+    auto *pbLight = panel.findChild<QPushButton *>("pbLighting");
+    auto *pbLink = panel.findChild<QPushButton *>("pbConnect");
+    auto *pbRead = panel.findChild<QPushButton *>("pbRead");
+    auto *lblBus = panel.findChild<QLabel *>("lblValueP31");
+    auto *lblOut = panel.findChild<QLabel *>("lblValueP32");
+    auto *lblAlarm = panel.findChild<QLabel *>("lblValueP0C");
+    auto *lblCount = panel.findChild<QLabel *>("lblDiagCount");
+    auto *saBody = panel.findChild<QScrollArea *>();
+    auto *teLog = panel.findChild<QTextEdit *>();
+
+    panel.setAttribute(Qt::WA_DontShowOnScreen);
+    panel.resize(1366, 768);
+    panel.show();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QVERIFY(!pbDiag->isVisible());
+    panel.findChild<QPushButton *>("pbFive")->click();
+    QTRY_VERIFY(pbDiag->isEnabled());
+    teLog->clear();
+    pbDiag->click();
+    QVERIFY(!pbRead->isVisible() && !pbRead->isEnabled());
+    QVERIFY(pbOnce->isVisible() && pbOnce->isEnabled());
+    QVERIFY(teLog->toPlainText().isEmpty());
+    pbOnce->click();
+    QVERIFY(!pbOnce->isEnabled() && !pbLight->isEnabled());
+    QTRY_VERIFY(pbOnce->isEnabled());
+    QCOMPARE(lblBus->text(), QString("24.030 V"));
+    QCOMPARE(lblOut->text(), QString("5.580 V"));
+    QCOMPARE(lblAlarm->text(), QString("0x00"));
+    QCOMPARE(lblCount->text(), QString("11 / 11 项"));
+    QCOMPARE(teLog->toPlainText().count("发送"), 11);
+    QCOMPARE(saBody->horizontalScrollBar()->maximum(), 0);
+    QCOMPARE(saBody->verticalScrollBar()->maximum(), 0);
+    if(qEnvironmentVariableIsSet("ASMADE_CAPTURE")){
+        QVERIFY(panel.grab().save("diagnostics.png"));
+    }
+    pbTemp->click();
+    QTRY_VERIFY(panel.findChild<QPushButton *>("pbSample")->isEnabled());
+    QCOMPARE(lblBus->text(), QString("—"));
+    pbDiag->click();
+    teLog->clear();
+    QTest::qWait(1100);
+    QVERIFY(teLog->toPlainText().isEmpty());
+    pbOnce->click();
+    pbLink->click();
+    QVERIFY(!pbOnce->isEnabled());
+    QCOMPARE(lblAlarm->text(), QString("—"));
+    teLog->clear();
+    pbLink->click();
+    QVERIFY(pbOnce->isEnabled());
+    QCOMPARE(teLog->toPlainText().count("发送"), 0);
+    pbOnce->click();
+    QTRY_VERIFY(pbOnce->isEnabled());
+    QCOMPARE(teLog->toPlainText().count("发送"), 11);
+    pbLight->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QCOMPARE(teLog->toPlainText().count("发送"), 20);
+    pbDiag->click();
+    panel.findChild<QPushButton *>("pbFull")->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QVERIFY(!pbDiag->isVisible() && !pbOnce->isVisible());
+}
+
+void ControlPanelTest::onDiagnosticErrors()
+{
+    DiagnosticView view(nullptr);
+    auto *lblLevel = view.findChild<QLabel *>("lblValueP21");
+    auto *lblCode = view.findChild<QLabel *>("lblDetailP0C");
+
+    view.onReading(0x21, 4095);
+    QCOMPARE(lblLevel->text(), QString("4095"));
+    view.onReading(0x0C, 16);
+    QVERIFY(lblCode->text().contains("超出协议范围"));
+    view.onReading(0x21, -1);
+    QCOMPARE(lblLevel->text(), QString("—"));
+    QCOMPARE(view.findChild<QLabel *>("lblDetailP21")->text(),
+             QString("读取失败"));
+    view.clear();
+    QVERIFY(lblCode->text().isEmpty());
 }
 
 void ControlPanelTest::onRawValues()

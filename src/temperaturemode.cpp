@@ -14,32 +14,9 @@
 
 using namespace LightboardProtocol;
 
-void ControlPanel::showTemperature(const bool &isActive)
-{
-    if(isActive==m_isMonitoring || !m_isFiveVolt){
-        updateControls();
-        return;
-    }
-    m_isMonitoring = isActive;
-    if(m_isMonitoring){
-        startSampling();
-    }else{
-        stopSampling();
-        if(m_isConnected && m_unknown==(1<<SWITCH_ADDRESS)-1){
-            m_session.readAll();
-        }
-        if(m_isConnected && !m_session.isBusy()){
-            const bool hasError = (m_unknown != 0);
-
-            showStatus(hasError ? "请重新读取全部" : "已返回调光", hasError);
-        }
-    }
-    updateControls();
-}
-
 void ControlPanel::startSampling()
 {
-    if(!m_isConnected || !m_isFiveVolt || !m_isMonitoring){
+    if(!m_isConnected || !m_isFiveVolt || m_view!=TEMPERATURE){
         return;
     }
     m_isPaused = false;
@@ -71,7 +48,7 @@ void ControlPanel::stopSampling()
  */
 void ControlPanel::onSample()
 {
-    if(!m_isMonitoring || !m_isConnected || m_session.isBusy()){
+    if(m_view!=TEMPERATURE || !m_isConnected || m_session.isBusy()){
         return;
     }
     m_readings.fill(-1);

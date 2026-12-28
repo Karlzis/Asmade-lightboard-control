@@ -22,6 +22,43 @@ int32_t checkResult(const bool &isExpected, const char *message)
     return 1;
 }
 
+int32_t checkDiagnostics()
+{
+    const DiagnosticFrame bus = {0x03, 0x31, 0x01, 0x23, 0x45, 0xE7, 0xFF};
+    const SensorFrame bad = {0x03, 0x21, 0x10, 0x01, 0x9C, 0x6A};
+    Frame request = {};
+    DiagnosticFrame reply = {};
+    uint32_t value = 0;
+    int32_t failures = 0;
+
+    for(int32_t i : {0x0C, 0x21, 0x28, 0x31, 0x32}){
+        const auto result = buildFrame(WRITE_REGISTER, i, 0, request);
+
+        failures += checkResult(result==INVALID_COMMAND, "diagnostic write");
+    }
+    for(int32_t i : {0x0B, 0x0D, 0x20, 0x29, 0x30, 0x33}){
+        const auto result = buildFrame(READ_REGISTER, i, 0, request);
+
+        failures += checkResult(result==INVALID_ADDRESS, "unknown address");
+    }
+    buildFrame(READ_REGISTER, BUS_VOLTAGE, 0, request);
+    auto code = buildDiagnosticReply(BUS_VOLTAGE, 0x12345, reply);
+
+    failures += checkResult(code==OK && reply==bus, "voltage wire format");
+    code = parseResponse(bus.data(), bus.size(), request, value);
+    failures += checkResult(code==OK && value==0x12345, "wide voltage");
+    code = parseResponse(bus.data(), bus.size()-1, request, value);
+    failures += checkResult(code==INVALID_LENGTH, "truncated voltage");
+    buildDiagnosticReply(BUS_VOLTAGE, 0x12345, reply, true);
+    code = parseResponse(reply.data(), reply.size(), request, value, true);
+    failures += checkResult(code==OK && value==0x12345, "high CRC");
+    buildFrame(READ_REGISTER, FIRST_FEEDBACK, 0, request);
+    code = parseResponse(bad.data(), bad.size(), request, value);
+    failures += checkResult(code==INVALID_DATA && value==0x12345,
+                            "reserved bits must not overwrite the result");
+    return failures;
+}
+
 int main()
 {
     const Frame readCh1      = {0x03, 0x01, 0x00, 0x80, 0x50};
@@ -39,7 +76,7 @@ int main()
     const Frame replyCh5     = {0x03, 0x05, 0x08, 0x83, 0x56};
     const Frame highFirst    = {0x03, 0x01, 0x00, 0x50, 0x80};
     Frame request            = {};
-    uint16_t value           = 0;
+    uint32_t value           = 0;
     int32_t failures         = 0;
     int32_t result           = 0;
 
@@ -109,5 +146,5 @@ int main()
     result = parseResponse(high.data(), SENSOR_FRAME_SIZE, sensor, value,
                            true);
     failures += checkResult(result==OK && value==300, "sensor high CRC");
-    return failures;
+    return failures + checkDiagnostics();
 }

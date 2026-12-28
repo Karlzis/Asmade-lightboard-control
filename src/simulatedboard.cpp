@@ -76,6 +76,47 @@ void SimulatedBoard::replyTemperature(const int32_t &address)
 }
 
 /*
+ * 5V 模拟板提供固定电压和报警码，反馈随亮度设定与开关变化。
+ * @address：已通过协议检查的诊断地址。
+ * 无返回值。
+ */
+void SimulatedBoard::replyDiagnostic(const int32_t &address)
+{
+    if(!m_isFiveVolt){
+        emit sigFailure("该板型不支持 5V 诊断");
+        return;
+    }
+
+    constexpr uint32_t busMv = 24030;
+    constexpr uint32_t outputMv = 5580;
+    uint32_t value = 0;
+    DiagnosticFrame frame = {};
+
+    if(address == BUS_VOLTAGE){
+        value = busMv;
+    }else if(address == OUTPUT_VOLTAGE){
+        value = outputMv;
+    }else if(isFeedback(address)){
+        const int32_t i = address - FIRST_FEEDBACK;
+        const auto bits = m_registers.at(SWITCH_ADDRESS - FIRST_CHANNEL);
+        const bool isOn = i<CHANNEL_COUNT/2 || (bits & (1 << i));
+
+        value = isOn ? static_cast<uint8_t>(m_registers.at(i)) : 0;
+    }
+    if(buildDiagnosticReply(address, value, frame) != OK){
+        emit sigFailure("无效诊断读数");
+        return;
+    }
+
+    const auto data = reinterpret_cast<const char *>(frame.data());
+    const QByteArray reply(data, responseSize(address));
+
+    QTimer::singleShot(0, this, [this, reply](){
+        emit sigBytes(reply);
+    });
+}
+
+/*
  * 仅在收到保存命令时写入本机。故障只影响下一次 CH3 写入回复。
  * @bytes：会话生成的请求帧。
  * 无返回值。
@@ -95,6 +136,10 @@ void SimulatedBoard::onSend(const QByteArray &bytes)
     if(buildFrame(command, address, value, frame)!=OK
         || std::memcmp(frame.data(), bytes.constData(), FRAME_SIZE)!=0){
         emit sigBytes(QByteArray::fromHex("ff"));
+        return;
+    }
+    if(isDiagnostic(address)){
+        replyDiagnostic(address);
         return;
     }
     if(isSensor(address)){

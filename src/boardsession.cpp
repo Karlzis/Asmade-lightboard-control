@@ -19,6 +19,15 @@ enum Mask_e{
 
 QString targetName(const int32_t &address)
 {
+    if(address == ALARM_ADDRESS){
+        return "报警码 P0C";
+    }
+    if(address==BUS_VOLTAGE || address==OUTPUT_VOLTAGE){
+        return address == BUS_VOLTAGE ? "输入电压 P31" : "输出电压 P32";
+    }
+    if(isFeedback(address)){
+        return QString("CH%1 反馈").arg(address - FIRST_FEEDBACK + 1);
+    }
     if(isSensor(address)){
         return QString("温度 %1").arg(address - FIRST_SENSOR + 1);
     }
@@ -38,6 +47,8 @@ QString errorText(const int32_t &result)
         return "板卡拒绝指令 (FF)";
     case INVALID_CHECKSUM:
         return "CRC 校验失败";
+    case INVALID_DATA:
+        return "数据位宽与协议不符";
     case UNEXPECTED_RESPONSE:
         return "回复命令或地址不符";
     default:
@@ -104,6 +115,24 @@ void BoardSession::readTemperatures()
     }
     for(int32_t i = 0; i < SENSOR_COUNT; ++i){
         m_tasks.enqueue({READ, FIRST_SENSOR + i, 0, 0});
+    }
+    begin();
+}
+
+/*
+ * 仅在 5V 空闲会话中执行一轮手动诊断，独立于调光回读和温度轮询。
+ * 无返回值。
+ */
+void BoardSession::readDiagnostics()
+{
+    if(!canStart() || !m_options.isFiveVolt){
+        return;
+    }
+    for(const auto address : {BUS_VOLTAGE, OUTPUT_VOLTAGE, ALARM_ADDRESS}){
+        m_tasks.enqueue({READ, address, 0, 0});
+    }
+    for(int32_t i = 0; i < CHANNEL_COUNT; ++i){
+        m_tasks.enqueue({READ, FIRST_FEEDBACK + i, 0, 0});
     }
     begin();
 }
@@ -238,7 +267,7 @@ void BoardSession::onBytes(const QByteArray &bytes)
             return;
         }
 
-        uint16_t value  = 0;
+        uint32_t value  = 0;
         const auto size = qMin(length, m_buffer.size());
         const auto code = parseResponse(data, size, m_request, value,
                                         m_options.isHighFirst);
@@ -264,6 +293,9 @@ void BoardSession::onBytes(const QByteArray &bytes)
         }
         if(code != OK){
             onFailure(errorText(code));
+        }else if(isDiagnostic(m_tasks.head().address)){
+            emit sigDiagnostic(m_tasks.head().address, value);
+            finishTask();
         }else if(isSensor(m_tasks.head().address)){
             emit sigTemperature(m_tasks.head().address - FIRST_SENSOR, value);
             finishTask();
@@ -328,7 +360,9 @@ void BoardSession::onFailure(const QString &message)
 
     m_errors.append(error);
     emit sigTrace("错误", error, {});
-    if(isSensor(address)){
+    if(isDiagnostic(address)){
+        emit sigDiagnostic(address, -1);
+    }else if(isSensor(address)){
         emit sigTemperature(address - FIRST_SENSOR, -1);
     }else if(address != SAVE_ADDRESS){
         emit sigValue(address, -1);

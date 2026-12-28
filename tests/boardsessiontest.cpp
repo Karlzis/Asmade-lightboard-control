@@ -34,6 +34,7 @@ private slots:
     void cleanup();
     void onPartialFailure();
     void onTemperatures();
+    void onDiagnostics();
     void onLateReply();
     void onSerialGap();
     void onMaskedSwitch();
@@ -106,6 +107,56 @@ void BoardSessionTest::onTemperatures()
     m_session.readAll();
     m_session.cancelTemperatures();
     QVERIFY(m_session.isBusy());
+}
+
+void BoardSessionTest::onDiagnostics()
+{
+    QSignalSpy spy(&m_session, &BoardSession::sigDiagnostic);
+    const auto bus = QByteArray::fromHex("0331005dc0563c");
+    const auto bad = QByteArray::fromHex("03320015e061a1");
+
+    m_session.readDiagnostics();
+    m_session.save();
+    m_session.readDiagnostics();
+    QCOMPARE(m_spySend.size(), 1);
+    QCOMPARE(m_spySend.first().first().toByteArray(),
+             QByteArray::fromHex("0331009450"));
+    m_session.onBytes(response(1, 2) + bus.left(3));
+    QVERIFY(spy.isEmpty());
+    m_session.onBytes(bus.mid(3));
+    QCOMPARE(spy.last().last().toInt(), 24000);
+    m_session.onBytes(bad);
+    QCOMPARE(spy.last().last().toInt(), -1);
+    m_session.onBytes(QByteArray::fromHex("030c07c502"));
+    QCOMPARE(spy.last().last().toInt(), 7);
+    m_session.onBytes(QByteArray::fromHex("03210abc577b"));
+    QCOMPARE(spy.last().last().toInt(), 0xABC);
+    QVERIFY(spy.wait(1000));
+    QCOMPARE(spy.last().first().toInt(), FIRST_FEEDBACK + 1);
+    QCOMPARE(spy.last().last().toInt(), -1);
+    for(int32_t i = 2; i < CHANNEL_COUNT; ++i){
+        DiagnosticFrame data = {};
+        const auto address = FIRST_FEEDBACK + i;
+
+        QCOMPARE(buildDiagnosticReply(address, i, data), int32_t(OK));
+        m_session.onBytes(QByteArray(reinterpret_cast<char *>(data.data()),
+                                     responseSize(address)));
+        QCOMPARE(spy.last().last().toInt(), i);
+    }
+    QCOMPARE(m_spyDone.size(), 1);
+    QCOMPARE(m_spyDone.first().first().toStringList().size(), 2);
+    QCOMPARE(m_spySend.size(), CHANNEL_COUNT + 3);
+    for(const auto &sent : m_spySend){
+        const auto request = sent.first().toByteArray();
+
+        QCOMPARE(request.at(0), char(READ_REGISTER));
+        QVERIFY(isDiagnostic(request.at(1)));
+    }
+    QVERIFY(m_spyValue.isEmpty());
+    m_session.readDiagnostics();
+    m_session.stop();
+    m_session.onBytes(bus);
+    QCOMPARE(spy.size(), CHANNEL_COUNT + 3);
 }
 
 void BoardSessionTest::onPartialFailure()

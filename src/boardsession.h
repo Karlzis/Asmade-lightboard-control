@@ -34,6 +34,7 @@ public:
     bool isBusy() const;
     void readAll();
     void readTemperatures();
+    void readDiagnostics();
     void cancelTemperatures();
     void setLevel(const int32_t &address, const int32_t &value);
     void setAll(const int32_t &value);
@@ -50,6 +51,7 @@ signals:
                   const QByteArray &bytes);
     void sigValue(int address, int value);
     void sigTemperature(int index, int reading);
+    void sigDiagnostic(int address, int reading);
     void sigBusy(bool isBusy);
     void sigDone(const QStringList &errors);
 

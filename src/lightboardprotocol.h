@@ -25,6 +25,14 @@ enum Limit_e{
     CHANNEL_COUNT = 8,
     SWITCH_ADDRESS = 0x09,
     SAVE_ADDRESS = 0x0A,
+    ALARM_ADDRESS = 0x0C,
+    FIRST_FEEDBACK = 0x21,
+    BUS_VOLTAGE = 0x31,
+    OUTPUT_VOLTAGE = 0x32,
+    VOLTAGE_FRAME_SIZE = 7,
+    MAX_ALARM_CODE = 15,
+    MAX_FEEDBACK = 0x0FFF,
+    MAX_VOLTAGE = 0x0FFFFF,
     MAX_BRIGHTNESS = 255,
     FRAME_SIZE = 5,
     FIRST_SENSOR = 0x11,
@@ -40,21 +48,28 @@ enum Result_e{
     INVALID_LENGTH = -3,
     BOARD_REJECTED = -4,
     UNEXPECTED_RESPONSE = -5,
-    INVALID_CHECKSUM = -6
+    INVALID_CHECKSUM = -6,
+    INVALID_DATA = -7
 };
 
 using Frame = std::array<uint8_t, FRAME_SIZE>;
 using SensorFrame = std::array<uint8_t, SENSOR_FRAME_SIZE>;
+using DiagnosticFrame = std::array<uint8_t, VOLTAGE_FRAME_SIZE>;
 
 bool isSensor(const int32_t &address);
+bool isFeedback(const int32_t &address);
+bool isDiagnostic(const int32_t &address);
 int32_t responseSize(const int32_t &address);
+int32_t buildDiagnosticReply(const int32_t &address, const uint32_t &reading,
+                             DiagnosticFrame &frame,
+                             const bool &isHighFirst = false);
 int32_t buildSensorReply(const int32_t &address, const uint16_t &reading,
                          SensorFrame &frame, const bool &isHighFirst = false);
 int32_t buildFrame(const Command_e &command, const int32_t &address,
                    const uint8_t &value, Frame &frame,
                    const bool &isHighFirst = false);
 int32_t parseResponse(const uint8_t *data, const int32_t &size,
-                      const Frame &request, uint16_t &value,
+                      const Frame &request, uint32_t &value,
                       const bool &isHighFirst = false);
 
 }

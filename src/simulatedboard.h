@@ -37,6 +37,7 @@ signals:
 private:
     int32_t store();
     void replyTemperature(const int32_t &address);
+    void replyDiagnostic(const int32_t &address);
 
     bool m_isFiveVolt;
     QString m_key;

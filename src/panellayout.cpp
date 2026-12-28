@@ -345,8 +345,8 @@ QWidget *ControlPanel::createDiagnosticInfo()
     auto *layout  = new QVBoxLayout(frm);
     auto *time    = new QHBoxLayout;
     auto *count   = new QHBoxLayout;
-    auto *lblHint = label("电压按毫伏换算，待实板核实。\n"
-                          "报警码和通道反馈保留原始值。");
+    auto *lblHint = label("输入电压和反馈保留原始值。\n"
+                          "输出电压按毫伏换算。");
 
     layout->setContentsMargins(16, 14, 16, 14);
     layout->addWidget(heading(BOLT, "单次诊断"), 0, Qt::AlignLeft);

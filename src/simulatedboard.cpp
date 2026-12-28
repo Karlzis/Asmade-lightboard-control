@@ -87,13 +87,13 @@ void SimulatedBoard::replyDiagnostic(const int32_t &address)
         return;
     }
 
-    constexpr uint32_t busMv = 24030;
+    constexpr uint32_t busRaw = 2444;
     constexpr uint32_t outputMv = 5580;
     uint32_t value = 0;
     DiagnosticFrame frame = {};
 
     if(address == BUS_VOLTAGE){
-        value = busMv;
+        value = busRaw;
     }else if(address == OUTPUT_VOLTAGE){
         value = outputMv;
     }else if(isFeedback(address)){

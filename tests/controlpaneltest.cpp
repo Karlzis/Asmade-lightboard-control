@@ -240,6 +240,7 @@ void ControlPanelTest::onDiagnostics()
     auto *pbLink = panel.findChild<QPushButton *>("pbConnect");
     auto *pbRead = panel.findChild<QPushButton *>("pbRead");
     auto *lblBus = panel.findChild<QLabel *>("lblValueP31");
+    auto *lblRaw = panel.findChild<QLabel *>("lblDetailP31");
     auto *lblOut = panel.findChild<QLabel *>("lblValueP32");
     auto *lblAlarm = panel.findChild<QLabel *>("lblValueP0C");
     auto *lblCount = panel.findChild<QLabel *>("lblDiagCount");
@@ -261,7 +262,9 @@ void ControlPanelTest::onDiagnostics()
     pbOnce->click();
     QVERIFY(!pbOnce->isEnabled() && !pbLight->isEnabled());
     QTRY_VERIFY(pbOnce->isEnabled());
-    QCOMPARE(lblBus->text(), QString("24.030 V"));
+    QCOMPARE(lblBus->text(), QString("2444"));
+    QVERIFY(lblRaw->text().contains("0x098C"));
+    QVERIFY(lblRaw->text().contains("单位待确认"));
     QCOMPARE(lblOut->text(), QString("5.580 V"));
     QCOMPARE(lblAlarm->text(), QString("0x00"));
     QCOMPARE(lblCount->text(), QString("11 / 11 项"));
@@ -274,6 +277,7 @@ void ControlPanelTest::onDiagnostics()
     pbTemp->click();
     QTRY_VERIFY(panel.findChild<QPushButton *>("pbSample")->isEnabled());
     QCOMPARE(lblBus->text(), QString("—"));
+    QVERIFY(lblRaw->text().isEmpty());
     pbDiag->click();
     teLog->clear();
     QTest::qWait(1100);
@@ -304,6 +308,14 @@ void ControlPanelTest::onDiagnosticErrors()
     auto *lblLevel = view.findChild<QLabel *>("lblValueP21");
     auto *lblCode = view.findChild<QLabel *>("lblDetailP0C");
 
+    view.onReading(0x31, 2444);
+    view.onReading(0x32, 5730);
+    QCOMPARE(view.findChild<QLabel *>("lblValueP31")->text(),
+             QString("2444"));
+    QCOMPARE(view.findChild<QLabel *>("lblValueP32")->text(),
+             QString("5.730 V"));
+    QCOMPARE(view.findChild<QLabel *>("lblDetailP32")->text(),
+             QString("5730 mV"));
     view.onReading(0x21, 255);
     QCOMPARE(lblLevel->text(), QString("255"));
     QCOMPARE(view.findChild<QLabel *>("lblDetailP21")->text(),

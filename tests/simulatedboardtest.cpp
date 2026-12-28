@@ -163,7 +163,7 @@ void SimulatedBoardTest::onDiagnostics()
     m_session.readDiagnostics();
     QVERIFY(isDone());
     QCOMPARE(spy.size(), CHANNEL_COUNT + 3);
-    QCOMPARE(spy[0].last().toInt(), 24030);
+    QCOMPARE(spy[0].last().toInt(), 2444);
     QCOMPARE(spy[1].last().toInt(), 5580);
     QCOMPARE(spy[2].last().toInt(), 0);
     for(int32_t i = 0; i < CHANNEL_COUNT; ++i){

@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>多站控制预览 · ASMADE 卓兴灯光控制台</title>
+<style>
+:root {
+    --ink:#1d2b40; --muted:#627188; --sub:#8490a1; --line:#e1e7ef;
+    --orange:#ed7029; --deep:#bb500e; --pale:#fff5ed; --green:#128264;
+    --gap:16px; --pad:20px; --head:64px; --side:254px; --ctl:36px;
+    --log:152px; --tabs:58px;
+    font:14px/1.45 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+    color:var(--ink); background:#f3f6fa; font-variant-numeric:tabular-nums;
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body,h1,h2,p { margin:0 }
+h1 { font-size:19px; letter-spacing:.03em }
+h2 { font-size:16px; font-weight:650; gap:8px }
+button,input,select { color:inherit; font:inherit; accent-color:var(--orange) }
+button,select,input[type=number] {
+    height:var(--ctl); background:white; border:1px solid #d6dfe9;
+    border-radius:7px; padding:0 12px; min-width:0;
+}
+button,select,input[type=checkbox],input[type=range] { cursor:pointer }
+button { display:inline-flex; justify-content:center; align-items:center; gap:7px;
+    white-space:nowrap; transition:background .14s, border-color .14s, color .14s }
+button:enabled:hover { background:#f6f8fb; border-color:#a9b6c8 }
+button:enabled:active { transform:translateY(1px) }
+:disabled { cursor:default!important; opacity:.52 }
+:focus-visible { outline:3px solid #f7965e80; outline-offset:2px }
+select {
+    appearance:none; padding-right:30px;
+    background:white url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23556478' fill='none' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") right 8px center/16px no-repeat;
+}
+input[type=checkbox] { width:16px; height:16px; margin:0; vertical-align:middle }
+input[type=number] { width:63px; text-align:center; font-weight:600; padding:0; appearance:textfield }
+input::-webkit-inner-spin-button { appearance:none }
+input[type=range] { margin:0; min-width:0; width:100%; touch-action:none }
+#singleSlider,#batchSlider {
+    appearance:none; height:6px; border-radius:5px;
+    background:linear-gradient(90deg,#f58b4a var(--fill),#dfe6ef var(--fill));
+}
+#singleSlider::-webkit-slider-thumb,#batchSlider::-webkit-slider-thumb {
+    appearance:none; height:17px; width:17px; border-radius:50%; border:3px solid var(--orange);
+    background:white; box-shadow:0 1px 3px #71300826;
+}
+#singleSlider::-moz-range-thumb,#batchSlider::-moz-range-thumb {
+    height:12px; width:12px; border:3px solid var(--orange); background:white; border-radius:50%;
+}
+svg.i { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round }
+h2 svg.i { color:var(--orange); width:20px; height:20px }
+.row,.group,h2,.title,.tabs,.stat,.conn,.id,.brand,.time { display:flex; align-items:center }
+.row { justify-content:space-between; gap:10px }
+.group { gap:10px }
+.bare { padding:0 5px; border-color:transparent; background:none; color:var(--muted); font-size:13px; gap:5px }
+.bare:enabled:hover { border-color:transparent; background:#f2f5f9; color:var(--ink) }
+.primary { color:white; background:#e9631c; border-color:#e9631c; font-weight:600 }
+.primary:enabled:hover { background:#d9570f; border-color:#d9570f }
+.soft { color:var(--deep); border-color:#f5bd99; background:var(--pale) }
+.soft:enabled:hover { color:#ab490e; border-color:var(--orange); background:#ffe9db }
+.sep { width:1px; height:18px; background:var(--line); margin:0 4px }
+.muted,small { font-size:13px; color:var(--muted); font-weight:400 }
+.holder { max-width:1700px; margin:auto; padding-inline:clamp(16px,2vw,36px) }
+header { background:#fff; border-bottom:1px solid var(--line) }
+header>.row { height:var(--head) }
+.brand { font-size:20px; font-weight:700; gap:8px }
+.brand b { color:var(--orange); font:italic 900 24px/1 "Segoe UI",sans-serif; letter-spacing:-.8px }
+.title .sep { margin:0 20px; height:24px }
+#simulation { background:var(--pale); color:var(--deep); border-color:#ffdfc9; height:32px; font-size:13px; padding-inline:10px }
+#simulation:hover { border-color:#f3b792 }
+main {
+    display:grid; grid-template-columns:var(--side) minmax(0,1fr); grid-template-rows:1fr auto;
+    gap:var(--gap); padding-block:var(--gap); min-height:calc(100vh - var(--head) - 1px);
+}
+.card { border:1px solid var(--line); border-radius:13px; background:white; box-shadow:0 2px 5px #17283c04; min-width:0 }
+aside { display:flex; flex-direction:column; gap:var(--gap) }
+aside .card { padding:var(--pad); display:flex; flex-direction:column; gap:16px }
+.conn,.stat { gap:7px; color:var(--green); font-size:13px; white-space:nowrap }
+.dot { height:7px; width:7px; border-radius:50%; background:#18ae80; display:inline-block; flex:none }
+.off { color:var(--sub) }
+.off .dot { background:#b4bfcc }
+.err { color:#ca4747 }
+.err .dot { background:#e75e5b }
+.busy { color:var(--deep) }
+.busy .dot { background:var(--orange) }
+.segment { display:flex; padding:3px; background:#eef2f7; border-radius:8px }
+.segment button { flex:1; background:none; border:0; color:var(--muted); height:32px }
+.segment button[aria-pressed=true] { background:white; box-shadow:0 1px 4px #1c334820; color:var(--deep); font-weight:600 }
+#connect { width:100%; height:34px }
+.link { font-weight:600 }
+.link .i { color:var(--muted) }
+#stations { flex:1 }
+#nOnline { color:var(--green); font-weight:600 }
+#stationGrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; grid-template-rows:repeat(4,1fr); flex:1 }
+.station { justify-content:space-between; padding:0 11px; min-height:39px; height:100%; border-radius:8px; position:relative; gap:5px }
+.station b { font-size:17px; font-weight:650; margin-right:auto }
+.station small { font-size:12px }
+.station[aria-pressed=true], .station[aria-pressed=true]:enabled:hover { border-color:var(--orange); background:var(--pale); color:var(--deep) }
+.station.off,.station.err { background:#f8fafc; border-color:#e6ebf1 }
+.station:disabled { opacity:1 }
+.station.err small { color:#c24b48 }
+.station.off small { color:var(--sub) }
+.station.busy { background:var(--pale); border-color:#ffd1b5 }
+#scan .i { width:17px }
+#scan.work .i { animation:spin .9s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+#singleTools { flex:1; justify-content:space-between }
+#singleTools .group { flex-wrap:wrap }
+#singleTools .group button { flex:1; padding:0 6px }
+#singleTools label { font-weight:600 }
+.workspace { display:flex; flex-direction:column; overflow:hidden; min-width:0 }
+.toolbar { border-bottom:1px solid var(--line); padding-inline:var(--pad); min-height:var(--tabs) }
+.tabs { gap:clamp(12px,2.1vw,36px); align-self:stretch }
+.tabs button {
+    height:auto; align-self:stretch; padding:0 1px; color:var(--muted); background:none;
+    border:0; border-bottom:3px solid transparent; border-radius:0; padding-top:3px;
+    font-size:16px; font-weight:600;
+}
+.tabs button[aria-pressed=true], .tabs button:hover:enabled { color:var(--deep); border-color:var(--orange); background:none }
+#read { height:33px; font-size:13px }
+#summary { font-size:13px; color:var(--muted) }
+#overview,.page { display:flex; flex-direction:column; flex:1; min-height:0 }
+.tableWrap { flex:1; display:grid; grid-template-columns:minmax(0,1fr); overflow-x:auto; padding-inline:var(--pad) }
+table { border-collapse:collapse; text-align:center; table-layout:fixed; width:100%; min-width:696px }
+th { height:40px; color:var(--muted); font-size:12px; font-weight:600; letter-spacing:.02em }
+th:first-child { width:40px }
+th:nth-child(2) { width:8% }
+th:nth-child(3) { width:7% }
+th:nth-last-child(2) { width:9% }
+th:last-child { width:8% }
+td { height:41px; padding:0; border-top:1px solid #e9eef4; font-weight:550; transition:background-color .13s }
+td .stat { justify-content:center; font-weight:400; gap:6px }
+tr[data-go] { cursor:pointer }
+tr[data-go]:hover td { background:#f6f9fc }
+tr.selected td { background:#fff7f0 }
+tr.selected:hover td { background:#ffefdf }
+tr.selected td:first-child { box-shadow:inset 3px 0 var(--orange) }
+td label,th label { display:grid; place-items:center; height:100%; cursor:pointer }
+tr.off td,tr.err td { color:#a2aebe; background:#fbfcfe; font-weight:400 }
+td .stationNo { font-weight:700; font-size:16px }
+td .more { font-size:13px; color:var(--deep); padding:0; height:30px; justify-content:center; gap:0 }
+td .more:enabled:hover { color:var(--deep); background:#ffe8d7 }
+td .more .i { width:15px }
+.model { display:inline-block; min-width:42px; padding:2px 6px; background:#e9f2ff; color:#426caf; border-radius:5px; font-size:12px; font-weight:600 }
+.model.high { background:#f0ecfc; color:#7156ad }
+.level { display:block; line-height:1.2; font-size:15px; font-weight:600 }
+.meter { width:min(62%,46px); height:4px; border-radius:2px; margin:4px auto 0; background:#e7ebf0; overflow:hidden }
+.meter i { display:block; border-radius:2px; background:var(--fill); width:var(--width); height:100% }
+.dim { color:#94a0b0 }
+.batch {
+    display:flex; align-items:center; padding:16px var(--pad); border-top:1px solid var(--line);
+    flex-wrap:wrap; gap:12px; background:#fbfcfe;
+}
+.batch .intro { margin-right:auto; line-height:1.35 }
+.batch .intro small { display:block; margin-top:4px; font-size:12px }
+#choice { color:var(--deep); font-size:13px; font-weight:600; white-space:nowrap }
+.batch .primary { min-width:126px }
+.batch select { padding-left:10px }
+#batchValue { flex:1; max-width:310px; min-width:130px }
+#batchSlider { flex:1 }
+#batchAmount { width:55px }
+#batchHint { flex:1; color:var(--muted); font-size:12px; min-width:110px; max-width:300px }
+#result { font-size:13px; color:var(--green) }
+.stationHead { padding:14px var(--pad) 5px; flex-wrap:wrap }
+.stationHead .id { gap:10px }
+.stationHead strong { font-size:18px }
+#channels { flex:1; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); padding:18px 9px; row-gap:24px }
+.channel { display:flex; flex-direction:column; align-items:center; gap:11px; padding:0 5px }
+.channel+.channel { border-left:1px solid var(--line) }
+.channel h3 { display:flex; align-items:center; gap:5px; margin:0; font-size:16px }
+.channel h3 .i { color:var(--orange); fill:#ffead4 }
+.channel.unlit h3 .i { color:#95a4b6; fill:none }
+.channel.unlit output { color:var(--sub) }
+.channel output { font-size:28px; font-weight:650; line-height:1.1 }
+.channel output small { margin-left:3px; font-size:15px }
+.fader { min-height:138px; flex:1; position:relative; width:74px; margin-block:5px }
+.fader .ticks { position:absolute; inset:10px 38px 10px 0; color:var(--sub); font-size:11px; pointer-events:none }
+.ticks span { position:absolute; right:0; transform:translateY(-50%); line-height:1 }
+.ticks span::after { content:""; width:6px; height:1px; background:#becad7; display:inline-block; vertical-align:middle; margin-left:5px }
+.fader input { writing-mode:vertical-lr; direction:rtl; width:9px; height:100%; position:absolute; right:16px;
+    appearance:none; background:linear-gradient(to top,#f38c49 var(--value),#e9eef4 var(--value)); border-radius:6px }
+.fader input::-webkit-slider-thumb { appearance:none; width:34px; height:20px; border-radius:6px;
+    border:1px solid #c6d0dc; background:linear-gradient(white,#f7f9fb);
+    box-shadow:0 2px 5px #1b304429; cursor:grab }
+.fader input::-moz-range-thumb { width:34px; height:20px; border:1px solid #c6d0dc; background:white; border-radius:6px }
+.step { display:flex; width:min(100%,98px); border:1px solid #dbe2eb; border-radius:7px; overflow:hidden }
+.step button,.step input[type=number] { height:32px; padding:0; border:none; border-radius:0 }
+.step button { flex:1; font-size:17px; color:var(--muted) }
+.step input[type=number] { width:36px }
+.switch { position:relative; border:none; background:#b3becb; height:22px; width:40px; padding:0; border-radius:22px }
+.switch::after { content:""; position:absolute; width:16px; height:16px; top:3px; left:3px; border-radius:50%; background:white; box-shadow:0 1px 3px #18273633 }
+.switch[aria-checked=true]::after { left:21px }
+.switch[aria-checked=true],.switch[aria-checked=true]:enabled:hover { background:var(--orange) }
+.switch[aria-checked=false]:enabled:hover { background:#98a6b5 }
+.toggleArea { height:23px; display:grid; place-items:center; font-size:13px; color:var(--muted) }
+#lightFooter,.tempFoot { border-top:1px solid var(--line); padding:12px var(--pad); background:#fbfcfe; flex-wrap:wrap }
+#lightFooter button { height:33px; font-size:13px }
+#lightFooter .group { flex-wrap:wrap }
+.sensors { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:10px var(--pad) 0 }
+.sensor { padding:14px; border:1px solid var(--line); border-radius:9px }
+.sensor .dot { background:var(--color); margin-right:7px }
+.sensor b { font-size:24px; margin-right:5px }
+.sensor .group { gap:0; margin-top:6px }
+.chart { position:relative; flex:1; min-height:172px; margin:10px var(--pad); overflow:hidden }
+#plot { width:100%; height:100%; position:absolute; inset:0; overflow:visible }
+#plot text { font-size:12px; fill:var(--muted) }
+.console { grid-column:1/-1; display:flex; flex-direction:column; height:var(--log); overflow:hidden }
+.console.fold { height:46px }
+.console .toolbar { min-height:44px; border:0 }
+.console select { font-size:13px; height:29px; border:0; color:var(--muted); background-color:#f3f6fa }
+#collapse[aria-expanded=false] .i { transform:rotate(180deg) }
+#records { min-height:0; flex:1; overflow-y:auto; padding:0 var(--pad) 9px; scrollbar-width:thin }
+.entry { display:flex; align-items:baseline; gap:13px; font-size:13px; min-height:24px; color:#394b61; padding-block:2px }
+.entry time,.entry code { color:var(--muted); font:12px/1.6 Consolas,monospace }
+.entry .tag { width:34px; text-align:center; background:#eff3f8; border-radius:4px; color:#536783; font-size:12px }
+.tag.tx { background:#eaf3ff; color:#2166a8 }
+.tag.rx { background:#e6f8f1; color:#087859 }
+.tag.fail { background:#ffebea; color:#b94545 }
+.entry .source { color:#425370; font-weight:600; min-width:39px }
+.entry code { color:#5d6e83; letter-spacing:.03em }
+dialog { color:var(--ink); width:min(470px,94vw); max-height:94vh; padding:22px; border:none; border-radius:15px; box-shadow:0 20px 85px #11243e38 }
+dialog::backdrop { background:#1321395c }
+dialog p { line-height:1.8; margin:13px 0; color:var(--muted) }
+dialog strong { color:var(--ink) }
+dialog footer { margin-top:17px; display:flex; justify-content:flex-end; gap:12px }
+.deviceEdit { display:grid; grid-template-columns:1fr 1.3fr 1.6fr; align-items:center; gap:10px; margin-top:8px }
+.deviceEdit select { height:32px }
+#toast { position:fixed; z-index:10; left:50%; bottom:24px; transform:translateX(-50%); background:#1c3048; color:white; border-radius:8px; padding:11px 20px; box-shadow:0 4px 18px #152e4530; text-align:center; width:max-content; max-width:92vw; pointer-events:none; font-size:14px }
+@media (min-width:1450px) and (min-height:860px) {
+    :root { --gap:20px; --pad:24px; --log:174px; --side:278px; --tabs:65px; --head:72px }
+    td .level { font-size:16px }
+    .meter { height:5px; margin-top:6px; width:min(70%,62px) }
+    .station { min-height:43px }
+    .batch { padding-block:21px; gap:18px }
+}
+@media (max-height:810px), (max-width:1200px) {
+    :root { --gap:13px; --pad:16px; --log:131px; --head:57px; --side:235px; --tabs:50px; --ctl:34px }
+    aside .card { gap:12px }
+    #stationGrid { gap:8px }
+    .station { min-height:36px; padding-inline:9px }
+    .batch { padding-block:12px; gap:10px }
+    td { height:38px }
+    th { height:35px }
+    .toolbar { padding-inline:16px }
+}
+@media (max-width:1150px) {
+    :root { --side:210px; --pad:13px }
+    .tabs { gap:15px }
+    .tabs button { font-size:14px }
+    .station { padding-inline:7px }
+    #summary { display:none }
+    .batch { gap:8px }
+    .batch .primary { min-width:104px }
+    .batch h2 { font-size:14px }
+    .batch h2 .i { display:none }
+    #batchValue { min-width:100px }
+    .stationHead strong { font-size:16px }
+    .step button { font-size:15px }
+    #channels { padding-inline:3px }
+    .sensor { padding:10px }
+    .sensor b { font-size:21px }
+}
+@media (max-height:735px) and (min-width:981px) {
+    :root { --gap:10px; --log:110px; --pad:13px; --head:52px }
+    aside .card { gap:9px }
+    .station { min-height:33px }
+    td { height:36px }
+    .batch { padding-block:10px }
+}
+@media (max-width:980px) {
+    :root { --side:100%; --gap:12px }
+    main { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto }
+    aside { display:grid; grid-template-columns:216px 1fr }
+    #stationGrid { grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(2,1fr) }
+    .batch { flex-wrap:wrap }
+    td { height:42px }
+    .entry { flex-wrap:wrap; gap:5px 10px }
+}
+@media (max-width:730px) {
+    :root { --head:55px; --pad:12px; --log:166px }
+    .holder { padding-inline:10px }
+    h1,.title .sep,.helpText,.brand span,.hideSmall { display:none }
+    .brand b { font-size:22px }
+    aside { grid-template-columns:1fr }
+    aside .card { gap:10px }
+    .settings { display:grid!important; grid-template-columns:1fr 1fr; align-items:center }
+    .settings>.row:first-child { grid-column:1/-1 }
+    .settings .link { grid-area:3/1/4/3 }
+    .station { padding-inline:5px; gap:3px }
+    .station b { font-size:15px }
+    .station small { font-size:11px }
+    #stationGrid { gap:6px }
+    .toolbar { padding-inline:11px; gap:5px }
+    .tabs { gap:13px }
+    .tabs .i,#read span { display:none }
+    #read { width:32px; padding:0 }
+    .tabs button { font-size:14px }
+    .tableWrap { padding-inline:8px }
+    table { min-width:656px }
+    th:last-child,td:last-child,th:nth-child(3),td:nth-child(3) { display:none }
+    th:first-child,td:first-child { position:sticky; left:0; width:32px; background:white }
+    th:nth-child(2),td:nth-child(2) { position:sticky; left:32px; background:white }
+    .batch { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+    .batch .intro,#batchHint,#batchValue { grid-column:1/-1; max-width:none }
+    .batch .intro { display:flex; gap:12px; align-items:center }
+    .batch .intro small { margin:0 }
+    #apply { grid-column:1/-1 }
+    .stationHead { gap:8px }
+    #channels { grid-template-columns:repeat(4,1fr); padding:12px 3px }
+    .channel:nth-child(5) { border:0 }
+    .channel { gap:8px }
+    .fader { min-height:124px; width:62px }
+    .fader input { right:12px }
+    .fader .ticks { right:32px }
+    .channel h3 { font-size:14px }
+    .channel output { font-size:23px }
+    .channel h3 .i { width:15px }
+    .sensors { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+    .sensor small { font-size:12px }
+    .sensor b { font-size:18px }
+    .console h2 { font-size:14px; gap:5px }
+    .console .group { gap:3px }
+    .console .sep { display:none }
+    .console select { max-width:96px }
+    #lightFooter .group { gap:5px }
+    #lightFooter button { padding:0 8px }
+    .entry { border-top:1px solid var(--line); padding-block:5px }
+}
+</style>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol viewBox="0 0 24 24" id="i-power"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-screen"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-help"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.7 2.7 0 1 1 4 2.4c-1.3.8-1.3 1.3-1.3 2.1M12 17h.01"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-refresh"><path d="M20 10a8.2 8.2 0 0 0-14-4L3 9m0-6v6h6M4 14a8.2 8.2 0 0 0 14 4l3-3m0 6v-6h-6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-plug"><path d="M7 7h10v4a5 5 0 0 1-10 0Zm-2 0h14M9 3v4m6-4v4m-3 9v5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-stations"><rect x="8" y="2" width="8" height="6" rx="1.2"/><rect x="2" y="16" width="7" height="6" rx="1.2"/><rect x="15" y="16" width="7" height="6" rx="1.2"/><path d="M12 8v4M5.5 16v-4h13v4"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-scan"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M3 12h18"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-overview"><rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-sliders"><path d="M5 3v5m0 4v9m7-18v11m0 4v3m7-18v4m0 4v10"/><circle cx="5" cy="10" r="2"/><circle cx="12" cy="16" r="2"/><circle cx="19" cy="9" r="2"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-temp"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 9v8M18 6h3m-3 4h2"/><circle cx="12" cy="18" r="1.5"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-right"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-down"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-send"><path d="m21 3-7 18-4-8-8-4Zm0 0L10 13"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-bolt"><path d="M14 2 4 14h7l-1 8 10-13h-7l1-7Z"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-bulb"><path d="M9 17c0-3.8-4-4.2-4-9a7 7 0 0 1 14 0c0 4.8-4 5.2-4 9ZM9.5 20h5m-4 2.5h3"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-terminal"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-trash"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></symbol>
+    <symbol viewBox="0 0 24 24" id="i-close"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<header>
+    <div class="holder row">
+        <div class="title">
+            <div class="brand"><b>ASMADE</b><span>卓兴</span></div>
+            <span class="sep"></span><h1>灯光控制台</h1>
+        </div>
+        <div class="group">
+            <button id="simulation" title="更改各站的板型和模拟状态"><svg class="i" aria-hidden="true"><use href="#i-screen"/></svg>模拟设置<svg class="i" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <span class="sep"></span>
+            <button class="bare" id="help" aria-label="使用说明"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg><span class="helpText">使用说明</span></button>
+        </div>
+    </div>
+</header>
+<main class="holder">
+    <aside>
+        <section class="card settings">
+            <div class="row"><h2><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg>设备连接</h2><span id="connection" class="conn"></span></div>
+            <div role="group" class="segment" aria-label="通讯模式">
+                <button id="single">单机模式</button><button id="multi">多站模式</button>
+            </div>
+            <div class="row link"><span>COM3 <small>· 模拟串口</small></span><small>115200 bps</small></div>
+            <button id="connect"></button>
+        </section>
+        <section class="card" id="stations">
+            <div class="row">
+                <h2><svg class="i" aria-hidden="true"><use href="#i-stations"/></svg>站号选择</h2>
+                <small><span id="nOnline"></span> 在线</small>
+            </div>
+            <div id="stationGrid" role="group" aria-label="选择拨码站号"></div>
+            <button id="scan" class="soft"><svg class="i" aria-hidden="true"><use href="#i-scan"/></svg><span>扫描站点</span></button>
+        </section>
+        <section class="card" id="singleTools" hidden>
+            <h2><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>单机控制</h2>
+            <div class="segment" aria-label="控制板型号">
+                <button data-model="5V">5V</button><button data-model="24V">24V</button>
+            </div>
+            <div class="row"><label for="singleSlider">统一亮度</label>
+                <input id="singleAmount" type="number" min="0" max="255" value="128" aria-label="单机统一亮度">
+            </div>
+            <input id="singleSlider" type="range" min="0" max="255" value="128">
+            <button id="singleApply" class="soft">应用到全部通道</button>
+        </section>
+    </aside>
+    <section class="workspace card">
+        <div class="toolbar row">
+            <div class="tabs" role="group" aria-label="工作区">
+                <button data-page="overview"><svg class="i" aria-hidden="true"><use href="#i-overview"/></svg>多站总览</button>
+                <button data-page="light"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>通道调光</button>
+                <button data-page="temp"><svg class="i" aria-hidden="true"><use href="#i-temp"/></svg>温度监控</button>
+            </div>
+            <div class="group">
+                <span id="summary"></span>
+                <button id="read" aria-label="读取全部"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>读取全部</span></button>
+            </div>
+        </div>
+        <div id="overview">
+            <div class="tableWrap">
+                <table aria-label="八个站的模拟亮度与通讯状态">
+                    <thead><tr>
+                        <th><label><input type="checkbox" id="all" aria-label="全选在线站"></label></th>
+                        <th>站号</th><th>型号</th>
+                        <th>CH1</th><th>CH2</th><th>CH3</th><th>CH4</th><th>CH5</th><th>CH6</th><th>CH7</th><th>CH8</th>
+                        <th>状态</th><th>操作</th>
+                    </tr></thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <div class="batch">
+                <div class="intro"><h2><svg class="i" aria-hidden="true"><use href="#i-bolt"/></svg>批量控制</h2><small id="choice"></small></div>
+                <select id="operation" aria-label="批量操作">
+                    <option value="level">统一亮度</option>
+                    <option value="on">打开开关</option><option value="off">关闭开关</option>
+                </select>
+                <select id="scope" aria-label="目标通道">
+                    <option value="all">全部通道</option>
+                    <option value="0">CH1</option><option value="1">CH2</option><option value="2">CH3</option><option value="3">CH4</option><option value="4">CH5</option><option value="5">CH6</option><option value="6">CH7</option><option value="7">CH8</option>
+                </select>
+                <div id="batchValue" class="group">
+                    <input type="range" id="batchSlider" min="0" max="255" value="128" aria-label="统一亮度">
+                    <input type="number" id="batchAmount" min="0" max="255" value="128" aria-label="目标亮度">
+                </div>
+                <span id="batchHint" hidden>5V 板仅操作 CH5～CH8</span>
+                <button id="apply" class="primary"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><span>应用到所选站</span></button>
+            </div>
+        </div>
+        <div class="page" id="detail" hidden>
+            <div class="row stationHead">
+                <div class="id" id="name"></div>
+                <span class="muted" id="stationHint"></span>
+            </div>
+            <div id="light" class="page">
+                <div id="channels"></div>
+                <div class="row" id="lightFooter">
+                    <small id="switchNote"></small>
+                    <div class="group">
+                        <button id="enable">全部开启</button><button id="disable">全部关闭</button>
+                        <button id="copy" class="soft">复制到其他站</button>
+                    </div>
+                </div>
+            </div>
+            <div id="temp" class="page" hidden>
+                <div class="sensors" id="sensors"></div>
+                <div class="chart"><svg id="plot" role="img" aria-label="最近 60 秒模拟温度曲线"></svg></div>
+                <div class="row tempFoot">
+                    <span class="muted">最近 60 秒 · °C　<span id="sampleTime"></span></span>
+                    <div class="group">
+                        <select aria-label="采样间隔" id="interval">
+                            <option value="1">1 秒</option><option value="2">2 秒</option><option value="5">5 秒</option>
+                        </select>
+                        <button id="pause">暂停采集</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <section class="console card">
+        <div class="toolbar row">
+            <div class="group"><h2><svg class="i" aria-hidden="true"><use href="#i-terminal"/></svg>通信日志</h2><span class="hideSmall" id="result" role="status"></span></div>
+            <div class="group">
+                <select aria-label="日志站号" id="filter"></select>
+                <span class="sep"></span>
+                <button class="bare" id="clear"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>清空</button>
+                <button class="bare" id="collapse" aria-expanded="true" aria-label="收起通信日志"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></button>
+            </div>
+        </div>
+        <div id="records" role="log" tabindex="0"></div>
+    </section>
+</main>
+<dialog id="config" aria-labelledby="configTitle">
+    <div class="row"><h2 id="configTitle"><svg class="i" aria-hidden="true"><use href="#i-screen"/></svg>模拟站点设置</h2><button class="bare close" aria-label="取消"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p>站号对应主板拨码。修改模拟板型或状态，查看多站控制效果。全程离线，不连接实板。</p>
+    <div id="editor"></div>
+    <footer><button class="bare" id="reset">恢复演示数据</button><button id="set" class="primary">应用设置</button></footer>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+    <div class="row"><h2 id="guideTitle"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>使用说明</h2><button class="bare close" aria-label="关闭"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p><strong>查看站点</strong>　点左侧站号或总览中的行进入单站调光。切换站点保留各自的模拟参数。选中 5V 板可以查看四路温度趋势。</p>
+    <p><strong>批量控制</strong>　勾选在线站，指定通道和亮度后应用。切换开关保留亮度设定，5V 板仅 CH5～CH8 有开关。灰色数字表示该路开关已关闭。</p>
+    <p><strong>模拟设置</strong>　可修改 01～08 号站状态，演示离线、超时及重新扫描。单机模式有独立的模拟板。刷新页面恢复初始状态。</p>
+    <p><strong>协议预览</strong>　多站仅展示灯光读取示例。按图示将站号置于帧首，假定 CRC 包含站号且高字节在前。写入及温度操作只演示效果，所有日志均为模拟。</p>
+</dialog>
+<dialog id="copyDialog" aria-labelledby="copyTitle">
+    <div class="row"><h2 id="copyTitle">复制八路亮度</h2><button class="bare close" aria-label="取消"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p id="copyHint"></p><div id="targets" style="display:grid;grid-template-columns:1fr 1fr;gap:14px"></div>
+    <footer><button class="close">取消</button><button id="copyApply" class="primary">确认复制</button></footer>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const all = sel => Array.from(document.querySelectorAll(sel));
+const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const label = id => String(id).padStart(2, "0");
+const hex = byte => byte.toString(16).padStart(2, "0").toUpperCase();
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const dot = '<span class="dot"></span>';
+const states = {ok:"在线", off:"离线", err:"超时", busy:"扫描中"};
+const indices = Array.from({length:8}, (_, i) => i);
+const initial = [
+    [184, 92, 225, 64, 160, 128, 46, 208],
+    [128, 200, 96, 175, 240, 64, 112, 152],
+    [80, 148, 220, 120, 56, 196, 248, 104],
+    [215, 64, 140, 252, 112, 78, 162, 202],
+    [152, 216, 42, 96, 185, 224, 64, 132],
+    [96, 178, 248, 136, 74, 160, 122, 235],
+    [44, 84, 124, 164, 204, 244, 104, 64],
+    [124, 164, 204, 244, 104, 64, 44, 84]
+];
+function board(id, model, state, levels) {
+    return { id, model, state, levels:levels.slice(), enabled:indices.map(() => true) };
+}
+const boards = initial.map((levels,i) => board(i+1, i%2 ? "24V" : "5V",
+    i === 6 ? "off" : i === 7 ? "err" : "ok", levels));
+const legacy = { "5V":board(0,"5V","ok",initial[0]), "24V":board(0,"24V","ok",initial[1]) };
+let multi = true, connected = true, busy = false;
+let selected = new Set([1,2]), current = boards[0], legacyModel = "5V", page = "overview";
+let timer, notice, scanAt = -1, paused = false, samples = [];
+const records = [];
+const active = () => multi ? current : legacy[legacyModel];
+const online = b => connected && b.state === "ok";
+const available = () => boards.filter(online);
+const canSwitch = (b,i) => b.model === "24V" || i >= 4;
+const station = b => b.id ? label(b.id)+" 号站" : "单机";
+const badge = b => `<span class="model ${b.model === '24V' ? 'high' : ''}">${b.model}</span>`;
+function notify(message) {
+    clearTimeout(notice);
+    $("toast").textContent = message;
+    $("toast").hidden = false;
+    notice = setTimeout(() => { $("toast").hidden = true; }, 2400);
+}
+function log(id, text, kind="sys", bytes="") {
+    const now = new Date();
+    const time = now.toTimeString().slice(0,8)+"."+String(now.getMilliseconds()).padStart(3,"0");
+    records.unshift({id,text,kind,time,bytes});
+    if (records.length > 160) records.pop();
+    showLogs();
+}
+function showLogs() {
+    const tags = {sys:"系统", tx:"发送", rx:"接收", fail:"异常"};
+    const filter = $("filter").value;
+    const items = records.filter(r => !filter || filter === String(r.id));
+    $("records").innerHTML = items.map(r => `<div class="entry">
+        <time>${r.time}</time><span class="tag ${r.kind}">${tags[r.kind]}</span>
+        <span class="source">${r.id === null ? "总线" : r.id ? label(r.id)+" 站" : "单机"}</span>
+        <span>${r.text}</span><code>${r.bytes}</code></div>`).join("") ||
+        '<span class="muted">暂无通信记录</span>';
+}
+$("filter").innerHTML = '<option value="">全部站点</option><option value="0">单机</option>'+
+    boards.map(b => `<option value="${b.id}">${station(b)}</option>`).join("");
+$("filter").onchange = showLogs;
+$("clear").onclick = () => { records.length = 0; showLogs(); };
+$("collapse").onclick = () => {
+    const hidden = document.querySelector(".console").classList.toggle("fold");
+    $("records").hidden = hidden;
+    $("collapse").setAttribute("aria-expanded", String(!hidden));
+    $("collapse").setAttribute("aria-label", hidden ? "展开通信日志" : "收起通信日志");
+};
+
+// 根据截图模拟读取帧。新帧暂定站号参与校验、高字节在前。旧版按原实板顺序。
+function readFrame(id, address, value) {
+    const frame = [3, address, value];
+    if (id) frame.unshift(id);
+    let crc = 0xffff;
+    for (const byte of frame) {
+        crc ^= byte;
+        for (let j=0; j<8; j++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xa001 : 0);
+    }
+    const pair = [crc >>> 8, crc & 255];
+    return frame.concat(id ? pair : pair.reverse()).map(hex).join(" ");
+}
+function previewRead(b, address) {
+    const mask = b.enabled.reduce((bits,v,i) => bits | (v && canSwitch(b,i) ? 1<<i : 0), 0);
+    const value = address === 9 ? mask : b.levels[address-1];
+    const desc = address === 9 ? "开关状态" : "CH"+address+" 亮度";
+    log(b.id, "读取"+desc, "tx", readFrame(b.id, address, 0));
+    log(b.id, desc+" · "+value, "rx", readFrame(b.id, address, value));
+}
+function renderStations() {
+    const count = scanAt < 0 ? available().length : available().filter(b => b.id < scanAt).length;
+    $("nOnline").textContent = count+" / 8";
+    $("stationGrid").innerHTML = boards.map(b => {
+        const state = !connected ? "off" : scanAt === b.id ? "busy" : b.state;
+        const text = !connected ? "断开" : scanAt > 0 && b.id > scanAt ? "待扫" :
+            state === "ok" ? b.model : state === "busy" ? "扫描" : states[state];
+        return `<button class="station ${state}" data-station="${b.id}"
+            aria-label="${station(b)} ${b.model} ${states[state]}" aria-pressed="${page!=='overview' && current===b}"
+            ${!online(b) || busy ? 'disabled' : ''} title="${station(b)} · ${states[state]}">
+            ${dot}<b>${label(b.id)}</b><small>${text}</small></button>`;
+    }).join("");
+    $("scan").disabled = busy || !connected;
+    $("scan").classList.toggle("work",scanAt > 0);
+    $("scan").querySelector("span").textContent = scanAt < 0 ? "扫描站点" : "扫描中 "+scanAt+" / 8";
+}
+function levelCell(b,i) {
+    const value = b.levels[i];
+    const enabled = b.enabled[i];
+    const color = enabled ? "#f58740" : "#a8b5c5";
+    return `<td title="CH${i+1} · ${value} / 255${enabled?'':' · 开关已关闭'}">
+        <span class="level ${enabled?'':'dim'}">${value}</span>
+        <div class="meter"><i style="--width:${value/2.55}%;--fill:${color}"></i></div></td>`;
+}
+function renderTable() {
+    $("rows").innerHTML = boards.map(b => {
+        const ok = online(b);
+        const checked = selected.has(b.id);
+        const state = connected ? b.state : "off";
+        const status = connected ? states[state] : "断开";
+        return `<tr ${ok && !busy ? 'data-go="'+b.id+'"' : ''} class="${checked?'selected':state}">
+          <td><label><input type="checkbox" aria-label="选择${station(b)}" data-pick="${b.id}"
+              ${checked?'checked':''} ${!ok || busy ? 'disabled':''}></label></td>
+          <td><span class="stationNo">${label(b.id)}</span></td><td>${ok?badge(b):'—'}</td>
+          ${indices.map(i => ok ? levelCell(b,i) : '<td>—</td>').join("")}
+          <td><span class="stat ${state}">${dot}${status}</span></td>
+          <td>${ok ? '<button class="bare more" aria-label="调光 '+station(b)+'" '+(busy?'disabled':'')+'>调光'+icon("right")+'</button>' : '—'}</td>
+        </tr>`;
+    }).join("");
+    syncBatch();
+}
+function syncBatch() {
+    const n = selected.size, total = available().length;
+    $("all").checked = n > 0 && n === total;
+    $("all").indeterminate = n > 0 && n < total;
+    $("all").disabled = busy || !total;
+    $("choice").textContent = "已选 "+n+" 个站";
+    $("choice").title = Array.from(selected).sort().map(label).join("、");
+    const levels = $("operation").value === "level";
+    $("batchValue").hidden = !levels;
+    $("batchHint").hidden = levels;
+    for (const id of ["scope","operation","batchSlider","batchAmount"]) $(id).disabled = busy || !total;
+    $("apply").disabled = busy || !n;
+    $("apply").querySelector("span").textContent = n ? "应用到 "+n+" 个站" : "应用到所选站";
+}
+$("rows").onclick = e => {
+    if (e.target.closest("td:first-child")) return;
+    const row = e.target.closest("[data-go]");
+    if (row) openStation(+row.dataset.go);
+};
+$("rows").onchange = e => {
+    const input = e.target;
+    if (!input.dataset.pick || busy) return;
+    const id = +input.dataset.pick;
+    if (input.checked) selected.add(id);
+    else selected.delete(id);
+    input.closest("tr").classList.toggle("selected",input.checked);
+    syncBatch();
+};
+$("all").onchange = e => {
+    selected = new Set(e.target.checked ? available().map(b=>b.id) : []);
+    renderTable();
+};
+$("operation").onchange = syncBatch;
+function clamp(value) { return Math.min(255, Math.max(0, Math.round(Number(value)||0))); }
+function pair(prefix) {
+    const slider = $(prefix+"Slider"), amount = $(prefix+"Amount");
+    function fill() { slider.style.setProperty("--fill",slider.value/2.55+"%"); }
+    fill();
+    slider.oninput = () => { amount.value = slider.value; fill(); };
+    amount.oninput = () => {
+        if (amount.value !== "") slider.value = clamp(amount.value);
+        fill();
+    };
+    amount.onchange = () => { amount.value = slider.value; };
+    amount.onkeydown = e => { if (e.key === "Enter") amount.blur(); };
+}
+pair("batch");
+pair("single");
+function updateLevel(b,i,value) {
+    b.levels[i] = clamp(value);
+    log(b.id, "CH"+(i+1)+" 亮度已调至 "+b.levels[i]);
+    previewRead(b,i+1);
+}
+function renderChannels(b) {
+    $("channels").innerHTML = indices.map(i => {
+        const id = "CH"+(i+1);
+        const enabled = b.enabled[i];
+        const toggle = `<button class="switch" role="switch" aria-label="${id} 开关" aria-checked="${enabled}"></button>`;
+        return `<div class="channel" data-channel="${i}">
+            <h3>${icon("bulb")}${id}</h3>
+            <output></output>
+            <div class="fader">
+                <div class="ticks">${[255,192,128,64,0].map(v =>
+                    '<span style="top:'+(100-v/2.55)+'%">'+v+'</span>').join("")}</div>
+                <input type="range" min="0" max="255" aria-label="${id} 亮度">
+            </div>
+            <div class="step">
+                <button aria-label="降低 ${id}">−</button>
+                <input type="number" min="0" max="255" aria-label="${id} 亮度数值">
+                <button aria-label="提高 ${id}">+</button>
+            </div>
+            <div class="toggleArea">${canSwitch(b,i)?toggle:'仅调光'}</div></div>`;
+    }).join("");
+    all(".channel").forEach((el,i) => {
+        const slider = el.querySelector("input[type=range]");
+        const amount = el.querySelector("input[type=number]");
+        const toggle = el.querySelector(".switch");
+        function paint(value) {
+            const percent = value/2.55;
+            amount.value = slider.value = value;
+            el.style.setProperty("--value",percent+"%");
+            el.classList.toggle("unlit",!b.enabled[i] || !value);
+            el.querySelector("output").innerHTML = Math.round(percent)+"<small>%</small>";
+            if (toggle) toggle.setAttribute("aria-checked",String(b.enabled[i]));
+        }
+        function change(value) { updateLevel(b,i,value); paint(b.levels[i]); }
+        slider.oninput = () => paint(+slider.value);
+        slider.onchange = () => change(slider.value);
+        amount.onchange = () => change(amount.value === "" ? b.levels[i] : amount.value);
+        amount.onkeydown = e => { if (e.key === "Enter") amount.blur(); };
+        el.querySelector(".step button:first-child").onclick = () => change(b.levels[i]-1);
+        el.querySelector(".step button:last-child").onclick = () => change(b.levels[i]+1);
+        if (toggle) toggle.onclick = () => {
+            b.enabled[i] = !b.enabled[i];
+            paint(b.levels[i]);
+            log(b.id, "CH"+(i+1)+(b.enabled[i] ? " 开关已打开" : " 开关已关闭"));
+            previewRead(b,9);
+        };
+        paint(b.levels[i]);
+    });
+    $("switchNote").textContent = b.model === "5V" ? "CH1～CH4 仅调光，CH5～CH8 支持开关" : "八路均支持开关，关闭后保留设定亮度";
+    $("copy").hidden = !multi;
+    $("copy").disabled = available().length < 2;
+    all("#light button,#light input").forEach(input => {
+        if (input !== $("copy")) input.disabled = busy || !connected;
+    });
+}
+async function applyBatch(targets, op, scope, value) {
+    if (busy || !connected || !targets.length) return;
+    const parts = scope === "all" ? indices : [Number(scope)];
+    const group = scope === "all" ? "全部通道" : "CH"+(Number(scope)+1);
+    const title = op === "level" ? "亮度 "+value : op === "copy" ? "复制亮度" :
+        op === "on" ? "打开开关" : "关闭开关";
+    busy = true;
+    render();
+    let count = 0;
+    for (const b of targets) {
+        const affected = parts.filter(i=>op==="level" || op==="copy" || canSwitch(b,i));
+        if (!affected.length) {
+            log(b.id, group+" 仅调光，已跳过");
+            continue;
+        }
+        await sleep(110);
+        for (const i of affected) {
+            if (op === "level") b.levels[i] = value;
+            else if (op === "copy") b.levels[i] = value[i];
+            else b.enabled[i] = op === "on";
+        }
+        count++;
+        const scopeText = affected.length === 4 ? "CH5～CH8" : group;
+        log(b.id, scopeText+" · "+title+" · 模拟完成","rx");
+        $("result").textContent = count+" / "+targets.length+" 已应用";
+        if (page === "overview") renderTable();
+    }
+    busy = false;
+    const skipped = targets.length-count;
+    const result = !multi ? "单机设置已更新" : "已应用到 "+count+" 个站"+
+        (skipped ? "，跳过 "+skipped+" 个站（通道仅调光）" : "");
+    $("result").textContent = result;
+    notify(result);
+    render();
+}
+$("apply").onclick = () => applyBatch(available().filter(b => selected.has(b.id)),
+    $("operation").value, $("scope").value, +$("batchSlider").value);
+$("singleApply").onclick = () => applyBatch([active()],"level","all",+$("singleSlider").value);
+$("enable").onclick = () => applyBatch([active()],"on","all");
+$("disable").onclick = () => applyBatch([active()],"off","all");
+$("copy").onclick = () => {
+    const targets = available().filter(b => b !== current);
+    $("copyHint").textContent = "将 "+station(current)+" 的八路亮度复制到下列站点。各站的开关状态保持不变。";
+    $("targets").innerHTML = targets.map(b=>`<label class="group">
+        <input type="checkbox" value="${b.id}" ${selected.has(b.id)?"checked":""}>${station(b)} ${badge(b)}</label>`).join("");
+    $("targets").onchange = () => { $("copyApply").disabled = !all("#targets :checked").length; };
+    $("targets").onchange();
+    $("copyDialog").showModal();
+};
+$("copyApply").onclick = () => {
+    const targets = all("#targets :checked").map(el => boards[Number(el.value)-1]);
+    $("copyDialog").close();
+    page = "overview";
+    selected = new Set(targets.map(b => b.id));
+    applyBatch(targets,"copy","all",current.levels.slice());
+};
+
+// 每次进入温度页面时，按所选样机生成最近一分钟的模拟曲线。
+const colors = ["#ec722b","#119d89","#4d83d6","#865ac6"];
+function sample(b, t) {
+    const base = b.id === 1 ? [0.7,null,null,60.7] : [22.4,26.1,28.5,24.2];
+    return { time:t, values:base.map((v,i) => {
+        if (v === null) return null;
+        const phase = t/1000 + i*3 + b.id*2;
+        return v + (b.id === 1 ? .09 : .6)*(Math.sin(phase/5)+.45*Math.sin(phase/2));
+    }) };
+}
+function plotTemp() {
+    if (page !== "temp" || !samples.length) return;
+    const chart = $("plot"), width = chart.clientWidth, height = chart.clientHeight;
+    if (!width || !height) return;
+    const last = samples.at(-1);
+    const values = samples.flatMap(s => s.values).filter(v => v !== null);
+    const low = Math.max(0,Math.floor(Math.min(...values))-1);
+    const step = Math.ceil((Math.max(...values)+1-low)/4);
+    const x = t => 40+(width-62)*(1-(last.time-t)/60000);
+    const y = v => height-28-(height-43)*(v-low)/(4*step);
+    const parts = [];
+    for (let i=0; i<=4; i++) {
+        const value = low+step*i, line = y(value);
+        parts.push(`<path d="M40 ${line} H${width-22}" stroke="#e3e9f1"/>
+            <text x="29" y="${line+4}" text-anchor="end">${value}</text>`);
+    }
+    for (let i=0; i<=60; i+=width<500 ? 20 : 10) {
+        parts.push(`<text x="${x(last.time-i*1000)}" y="${height-5}" text-anchor="middle">${i?"−"+i+"s":"最新"}</text>`);
+    }
+    last.values.forEach((v,i) => {
+        if (v === null) return;
+        const path = samples.map(s => x(s.time)+","+y(s.values[i])).join(" ");
+        parts.push(`<polyline points="${path}" fill="none" stroke="${colors[i]}" stroke-width="2.4"/>
+            <circle cx="${x(last.time)}" cy="${y(v)}" r="3.5" fill="${colors[i]}"/>`);
+    });
+    chart.innerHTML = parts.join("");
+}
+function takeSample(init=false) {
+    if (page !== "temp" || !connected) return;
+    const b = active(), now = Date.now(), step = +$("interval").value*1000;
+    if (init) {
+        samples = [];
+        for (let t=now-60000; t<now; t+=step) samples.push(sample(b,t));
+    }
+    samples.push(sample(b,now));
+    samples = samples.filter(s => s.time >= now-60000);
+    $("sampleTime").textContent = new Date(now).toTimeString().slice(0,8);
+    $("sensors").innerHTML = samples.at(-1).values.map((v,i) => `<div class="sensor" style="--color:${colors[i]}">
+        <div class="row"><strong>${dot}温度 ${i+1}</strong><small>0x1${i+1}</small></div>
+        <div class="group"><b>${v===null?"—":v.toFixed(1)}</b><small>${v===null?"未接入传感器":"°C"}</small></div></div>`).join("");
+    plotTemp();
+}
+function startTimer() {
+    clearInterval(timer);
+    if (!paused && page==="temp" && connected)
+        timer = setInterval(() => takeSample(), +$("interval").value*1000);
+}
+$("interval").onchange = startTimer;
+$("pause").onclick = () => {
+    paused = !paused;
+    $("pause").textContent = paused ? "继续采集" : "暂停采集";
+    if (!paused) takeSample();
+    startTimer();
+};
+new ResizeObserver(plotTemp).observe($("plot"));
+
+function render() {
+    clearInterval(timer);
+    selected = new Set(available().filter(b=>selected.has(b.id)).map(b=>b.id));
+    if (multi && !online(current)) {
+        current = available()[0] || boards[0];
+        if (!available().length) page = "overview";
+    }
+    const b = active();
+    if (page==="temp" && (b.model!=="5V" || !connected)) page = "light";
+    const overview = page==="overview", temp = page==="temp";
+    $("connection").innerHTML = dot+(connected?"已连接":"已断开");
+    $("connection").classList.toggle("off",!connected);
+    $("connect").innerHTML = icon("power")+(connected?"断开连接":"连接模拟串口");
+    $("connect").classList.toggle("primary",!connected);
+    $("multi").setAttribute("aria-pressed",String(multi));
+    $("single").setAttribute("aria-pressed",String(!multi));
+    $("stations").hidden = !multi;
+    $("singleTools").hidden = multi;
+    $("overview").hidden = !overview;
+    $("detail").hidden = overview;
+    $("light").hidden = temp;
+    $("temp").hidden = !temp;
+    for (const id of ["single","multi","connect","simulation"]) $(id).disabled = busy;
+    for (const id of ["singleApply","singleAmount","singleSlider"]) $(id).disabled = !connected || busy;
+    all("[data-model]").forEach(el=>{
+        el.setAttribute("aria-pressed",String(el.dataset.model===legacyModel));
+        el.disabled = busy;
+    });
+    all("[data-page]").forEach(el=>{
+        const key = el.dataset.page;
+        el.hidden = !multi && key==="overview";
+        el.setAttribute("aria-pressed",String(page===key));
+        const support = key!=="temp" || (overview ? available().some(s=>s.model==="5V") : b.model==="5V");
+        el.disabled = busy || (key!=="overview" && (!online(b) || !support));
+        el.title = !support ? "温度监控仅适用于 5V 站点" : "";
+    });
+    $("summary").textContent = overview ? "亮度范围  0 – 255" : temp ? "模拟数据" : "";
+    $("read").disabled = busy || !connected || (multi && !available().length);
+    $("read").querySelector("span").textContent = temp ? "立即读取" : "读取全部";
+    $("read").setAttribute("aria-label",$("read").textContent);
+    if (multi) renderStations();
+    if (overview) return renderTable();
+    $("name").innerHTML = `<strong>${station(b)}</strong>${badge(b)}
+        <span class="stat ${connected?'':'off'}">${dot}${connected?"在线":"断开"}</span>`;
+    $("stationHint").textContent = temp ? "四路模拟温度" : connected ? "拖动滑块或输入亮度 0～255" : "请先连接模拟串口";
+    if (temp) {
+        paused = false;
+        $("pause").textContent = "暂停采集";
+        takeSample(true);
+        startTimer();
+    } else renderChannels(b);
+}
+function openStation(id) {
+    const b = boards[id-1];
+    if (busy || !online(b)) return;
+    current = b;
+    page = page==="temp" && b.model==="5V" ? "temp" : "light";
+    $("result").textContent = "";
+    log(id, "切换到"+station(b)+" · "+b.model);
+    if (page === "light") previewRead(b,5);
+    render();
+    if (innerWidth < 731) document.querySelector(".workspace").scrollIntoView({block:"start"});
+}
+$("stationGrid").onclick = e => {
+    const btn = e.target.closest("[data-station]");
+    if (btn) openStation(Number(btn.dataset.station));
+};
+all("[data-page]").forEach(btn => btn.onclick = () => {
+    if (page===btn.dataset.page) return;
+    page = btn.dataset.page;
+    if (page==="temp" && multi && current.model!=="5V") current = available().find(b=>b.model==="5V");
+    if (page==="temp") log(active().id,"查看四路温度趋势 · 模拟数据");
+    render();
+});
+all("[data-model]").forEach(btn=>btn.onclick=()=>{
+    legacyModel = btn.dataset.model;
+    log(0,"切换单机模拟板 · "+legacyModel);
+    render();
+});
+function switchMode(next) {
+    if (multi===next) return;
+    multi = next;
+    page = multi ? "overview" : "light";
+    $("filter").value = "";
+    $("result").textContent = "";
+    log(null, multi ? "切换到多站模式 · 拨码站号 01～08" : "切换到单机模式 · 无站号");
+    render();
+}
+$("single").onclick = () => switchMode(false);
+$("multi").onclick = () => switchMode(true);
+$("connect").onclick = () => {
+    connected = !connected;
+    $("result").textContent = "";
+    log(null, "模拟串口 COM3 "+(connected?"已连接":"已断开"));
+    if (multi) page = "overview";
+    render();
+};
+$("scan").onclick = async () => {
+    if (busy || !connected) return;
+    page = "overview";
+    busy = true;
+    scanAt = 1;
+    $("result").textContent = "正在扫描 01～08 号站";
+    render();
+    for (const b of boards) {
+        scanAt = b.id;
+        renderStations();
+        await sleep(200);
+        if (online(b)) previewRead(b,1);
+        else log(b.id,b.state==="err"?"读取超时":"设备离线","fail");
+    }
+    scanAt = -1;
+    busy = false;
+    const message = "扫描完成 · "+available().length+" 个站在线";
+    $("result").textContent = message;
+    log(null,message);
+    render();
+    notify(message);
+};
+$("read").onclick = () => {
+    if (page==="temp") {
+        takeSample();
+        log(active().id,"四路温度已更新 · 模拟数据","rx");
+        notify("已读取四路模拟温度");
+        return;
+    }
+    const targets = page==="overview" ? available() : [active()];
+    for (const b of targets) {
+        for (let address=1; address<=9; address++) previewRead(b,address);
+    }
+    const message = multi ? "已读取 "+targets.length+" 站的亮度和开关" : "已读取单机亮度和开关";
+    $("result").textContent = message;
+    notify(message);
+};
+$("simulation").onclick = () => {
+    $("editor").innerHTML = boards.map(b => `<div class="deviceEdit">
+        <strong>${station(b)}</strong>
+        <select aria-label="${station(b)}型号"><option>5V</option><option>24V</option></select>
+        <select aria-label="${station(b)}状态"><option value="ok">在线</option><option value="off">离线</option><option value="err">通讯超时</option></select>
+        </div>`).join("");
+    all(".deviceEdit").forEach((row,i) => {
+        row.children[1].value = boards[i].model;
+        row.children[2].value = boards[i].state;
+    });
+    $("config").showModal();
+};
+$("set").onclick = () => {
+    all(".deviceEdit").forEach((row,i) => {
+        const b = boards[i];
+        b.model = row.children[1].value;
+        b.state = row.children[2].value;
+        b.enabled = b.enabled.map((v,k) => !canSwitch(b,k) || v);
+    });
+    $("config").close();
+    $("result").textContent = "";
+    multi = true;
+    page = "overview";
+    log(null,"模拟站点配置已更新");
+    render();
+};
+$("reset").onclick = () => location.reload();
+$("help").onclick = () => $("guide").showModal();
+all(".close").forEach(btn=>btn.onclick=()=>btn.closest("dialog").close());
+render();
+log(null,"COM3 已连接 · 多站模拟模式 · 115200 bps");
+log(null,"扫描完成 · 6 站在线，07 站离线，08 站超时");
+previewRead(current,5);
+</script>
+</body>
+</html>

@@ -79,12 +79,11 @@ int32_t responseSize(const int32_t &address)
     if(address==BUS_VOLTAGE || address==OUTPUT_VOLTAGE){
         return VOLTAGE_FRAME_SIZE;
     }
-    return isSensor(address) || isFeedback(address) ? SENSOR_FRAME_SIZE
-                                                    : FRAME_SIZE;
+    return isSensor(address) ? SENSOR_FRAME_SIZE : FRAME_SIZE;
 }
 
 /*
- * 生成模拟诊断回复，电压和通道反馈的首个数据字节仅用低四位。
+ * 按 5V 实板生成诊断回复。电压占两字节，报警码和反馈各占一字节。
  * @address：只读诊断地址。
  * @reading：原始读数。
  * @frame：仅前 responseSize(address) 字节有效。
@@ -205,17 +204,10 @@ int32_t parseResponse(const uint8_t *data, const int32_t &size,
         return INVALID_CHECKSUM;
     }
 
-    const auto address = data[ADDRESS_INDEX];
-    uint32_t reading = 0;
-
+    value = 0;
     for(int32_t i = VALUE_INDEX; i < size - CRC_BYTES; ++i){
-        reading = (reading << BYTE_BITS) | data[i];
+        value = (value << BYTE_BITS) | data[i];
     }
-    if((isFeedback(address) && reading>MAX_FEEDBACK)
-        || (size==VOLTAGE_FRAME_SIZE && reading>MAX_VOLTAGE)){
-        return INVALID_DATA;
-    }
-    value = reading;
     return OK;
 }
 

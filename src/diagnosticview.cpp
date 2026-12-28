@@ -139,7 +139,7 @@ void DiagnosticView::onReading(int address, int value)
                            : QString("十进制 %1  ·  含义待确认").arg(value);
     }else if(isFeedback(address)){
         text = QString::number(value);
-        detail = "0x" + hexText(value, 3);
+        detail = "0x" + hexText(value, 2);
     }else{
         constexpr double voltsPerMv = 0.001;
 

@@ -24,8 +24,10 @@ int32_t checkResult(const bool &isExpected, const char *message)
 
 int32_t checkDiagnostics()
 {
-    const DiagnosticFrame bus = {0x03, 0x31, 0x01, 0x23, 0x45, 0xE7, 0xFF};
-    const SensorFrame bad = {0x03, 0x21, 0x10, 0x01, 0x9C, 0x6A};
+    const DiagnosticFrame bus = {0x03, 0x31, 0x09, 0x8C, 0x56, 0x5A};
+    const DiagnosticFrame out = {0x03, 0x32, 0x16, 0x62, 0x2E, 0x26};
+    const Frame feedback = {0x03, 0x21, 0x00, 0x99, 0x90};
+    const Frame alarm = {0x03, 0x0C, 0x00, 0x84, 0xC0};
     Frame request = {};
     DiagnosticFrame reply = {};
     uint32_t value = 0;
@@ -42,20 +44,29 @@ int32_t checkDiagnostics()
         failures += checkResult(result==INVALID_ADDRESS, "unknown address");
     }
     buildFrame(READ_REGISTER, BUS_VOLTAGE, 0, request);
-    auto code = buildDiagnosticReply(BUS_VOLTAGE, 0x12345, reply);
+    auto code = buildDiagnosticReply(BUS_VOLTAGE, 2444, reply);
 
     failures += checkResult(code==OK && reply==bus, "voltage wire format");
     code = parseResponse(bus.data(), bus.size(), request, value);
-    failures += checkResult(code==OK && value==0x12345, "wide voltage");
+    failures += checkResult(code==OK && value==2444, "Vbus raw");
     code = parseResponse(bus.data(), bus.size()-1, request, value);
     failures += checkResult(code==INVALID_LENGTH, "truncated voltage");
-    buildDiagnosticReply(BUS_VOLTAGE, 0x12345, reply, true);
+    buildDiagnosticReply(BUS_VOLTAGE, 2444, reply, true);
     code = parseResponse(reply.data(), reply.size(), request, value, true);
-    failures += checkResult(code==OK && value==0x12345, "high CRC");
+    failures += checkResult(code==OK && value==2444, "high CRC");
+    buildFrame(READ_REGISTER, OUTPUT_VOLTAGE, 0, request);
+    code = parseResponse(out.data(), out.size(), request, value);
+    failures += checkResult(code==OK && value==5730, "Vout mV");
     buildFrame(READ_REGISTER, FIRST_FEEDBACK, 0, request);
-    code = parseResponse(bad.data(), bad.size(), request, value);
-    failures += checkResult(code==INVALID_DATA && value==0x12345,
-                            "reserved bits must not overwrite the result");
+    code = parseResponse(feedback.data(), feedback.size(), request, value);
+    failures += checkResult(code==OK && value==0, "one-byte feedback");
+    buildFrame(READ_REGISTER, ALARM_ADDRESS, 0, request);
+    code = parseResponse(alarm.data(), alarm.size(), request, value);
+    failures += checkResult(code==OK && value==0, "alarm code");
+    code = buildDiagnosticReply(FIRST_FEEDBACK, 256, reply);
+    failures += checkResult(code==INVALID_DATA, "feedback overflow");
+    code = buildDiagnosticReply(OUTPUT_VOLTAGE, 65536, reply);
+    failures += checkResult(code==INVALID_DATA, "voltage overflow");
     return failures;
 }
 

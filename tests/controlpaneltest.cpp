@@ -304,8 +304,10 @@ void ControlPanelTest::onDiagnosticErrors()
     auto *lblLevel = view.findChild<QLabel *>("lblValueP21");
     auto *lblCode = view.findChild<QLabel *>("lblDetailP0C");
 
-    view.onReading(0x21, 4095);
-    QCOMPARE(lblLevel->text(), QString("4095"));
+    view.onReading(0x21, 255);
+    QCOMPARE(lblLevel->text(), QString("255"));
+    QCOMPARE(view.findChild<QLabel *>("lblDetailP21")->text(),
+             QString("0xFF"));
     view.onReading(0x0C, 16);
     QVERIFY(lblCode->text().contains("超出协议范围"));
     view.onReading(0x21, -1);

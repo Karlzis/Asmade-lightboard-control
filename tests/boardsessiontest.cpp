@@ -112,8 +112,8 @@ void BoardSessionTest::onTemperatures()
 void BoardSessionTest::onDiagnostics()
 {
     QSignalSpy spy(&m_session, &BoardSession::sigDiagnostic);
-    const auto bus = QByteArray::fromHex("0331005dc0563c");
-    const auto bad = QByteArray::fromHex("03320015e061a1");
+    const auto bus = QByteArray::fromHex("0331098c565a");
+    const auto bad = QByteArray::fromHex("033216622e27");
 
     m_session.readDiagnostics();
     m_session.save();
@@ -124,13 +124,15 @@ void BoardSessionTest::onDiagnostics()
     m_session.onBytes(response(1, 2) + bus.left(3));
     QVERIFY(spy.isEmpty());
     m_session.onBytes(bus.mid(3));
-    QCOMPARE(spy.last().last().toInt(), 24000);
+    QCOMPARE(spy.last().last().toInt(), 2444);
     m_session.onBytes(bad);
     QCOMPARE(spy.last().last().toInt(), -1);
     m_session.onBytes(QByteArray::fromHex("030c07c502"));
     QCOMPARE(spy.last().last().toInt(), 7);
-    m_session.onBytes(QByteArray::fromHex("03210abc577b"));
-    QCOMPARE(spy.last().last().toInt(), 0xABC);
+    m_session.onBytes(QByteArray::fromHex("0321ff"));
+    QCOMPARE(spy.size(), 3);
+    m_session.onBytes(QByteArray::fromHex("d9d0"));
+    QCOMPARE(spy.last().last().toInt(), 255);
     QVERIFY(spy.wait(1000));
     QCOMPARE(spy.last().first().toInt(), FIRST_FEEDBACK + 1);
     QCOMPARE(spy.last().last().toInt(), -1);

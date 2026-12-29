@@ -35,6 +35,7 @@ private slots:
     void onPartialFailure();
     void onTemperatures();
     void onDiagnostics();
+    void onBoardStatus();
     void onLateReply();
     void onSerialGap();
     void onMaskedSwitch();
@@ -159,6 +160,37 @@ void BoardSessionTest::onDiagnostics()
     m_session.stop();
     m_session.onBytes(bus);
     QCOMPARE(spy.size(), CHANNEL_COUNT + 3);
+}
+
+void BoardSessionTest::onBoardStatus()
+{
+    QSignalSpy spy(&m_session, &BoardSession::sigDiagnostic);
+    const auto data = QByteArray::fromHex("03170a5576fb");
+
+    m_session.readBoardStatus();
+    QVERIFY(m_spySend.isEmpty());
+    m_session.start({false, false, 0, 100}, false);
+    m_session.readBoardStatus();
+    m_session.readBoardStatus();
+    m_session.save();
+    QCOMPARE(m_spySend.size(), 1);
+    QCOMPARE(m_spySend.first().first().toByteArray(),
+             QByteArray::fromHex("0317008e30"));
+    m_session.onBytes(response(1, 10) + data.left(5));
+    QVERIFY(spy.isEmpty());
+    m_session.onBytes(data.right(1));
+    QCOMPARE(spy.takeFirst(), QVariantList({0x17, 0xA55}));
+    m_session.readBoardStatus();
+    m_session.onBytes(QByteArray::fromHex("03170a5576fa"));
+    QCOMPARE(spy.takeFirst(), QVariantList({0x17, -1}));
+    m_session.readBoardStatus();
+    QVERIFY(spy.wait(1000));
+    QCOMPARE(spy.takeFirst(), QVariantList({0x17, -1}));
+    m_session.readBoardStatus();
+    m_session.stop();
+    m_session.onBytes(data);
+    QVERIFY(spy.isEmpty() && m_spyValue.isEmpty());
+    QCOMPARE(m_spySend.size(), 4);
 }
 
 void BoardSessionTest::onPartialFailure()

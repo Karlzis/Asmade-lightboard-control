@@ -26,6 +26,7 @@ public:
     SimulatedBoard(const bool &isFiveVolt, const QString &port,
                    QObject *parent);
     void setFault(const Fault_e &fault);
+    void setBoardStatus(const uint16_t &status);
 
 public slots:
     void onSend(const QByteArray &bytes);
@@ -43,6 +44,7 @@ private:
     QString m_key;
     QByteArray m_registers;
     Fault_e m_fault = NONE;
+    uint16_t m_boardStatus = 0;
 };
 
 #endif

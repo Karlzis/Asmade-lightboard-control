@@ -35,6 +35,7 @@ public:
     void readAll();
     void readTemperatures();
     void readDiagnostics();
+    void readBoardStatus();
     void cancelTemperatures();
     void setLevel(const int32_t &address, const int32_t &value);
     void setAll(const int32_t &value);

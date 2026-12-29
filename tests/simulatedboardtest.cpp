@@ -24,6 +24,7 @@ private slots:
     void onFault();
     void onSensors();
     void onDiagnostics();
+    void onBoardStatus();
 
 private:
     void attach(const bool &isFiveVolt, const QString &port);
@@ -171,6 +172,27 @@ void SimulatedBoardTest::onDiagnostics()
         QCOMPARE(spy[i + 3].last().toInt(), i < 4 ? levels[i + 1] : 0);
     }
     QCOMPARE(m_values, levels);
+}
+
+void SimulatedBoardTest::onBoardStatus()
+{
+    QSignalSpy spy(&m_session, &BoardSession::sigDiagnostic);
+
+    attach(false, "COM8");
+
+    const auto levels = m_values;
+
+    m_session.readBoardStatus();
+    QVERIFY(isDone());
+    QCOMPARE(spy.takeFirst(), QVariantList({0x17, 0}));
+    m_board->setBoardStatus(0xA55);
+    m_session.readBoardStatus();
+    QVERIFY(isDone());
+    QCOMPARE(spy.takeFirst(), QVariantList({0x17, 0xA55}));
+    QCOMPARE(m_values, levels);
+    attach(true, "COM8");
+    m_session.readBoardStatus();
+    QVERIFY(!m_session.isBusy() && spy.isEmpty());
 }
 
 void SimulatedBoardTest::onFault()

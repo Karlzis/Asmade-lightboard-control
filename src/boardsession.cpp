@@ -19,6 +19,9 @@ enum Mask_e{
 
 QString targetName(const int32_t &address)
 {
+    if(address == BOARD_STATUS){
+        return "板卡状态 P17";
+    }
     if(address == ALARM_ADDRESS){
         return "报警码 P0C";
     }
@@ -134,6 +137,15 @@ void BoardSession::readDiagnostics()
     for(int32_t i = 0; i < CHANNEL_COUNT; ++i){
         m_tasks.enqueue({READ, FIRST_FEEDBACK + i, 0, 0});
     }
+    begin();
+}
+
+void BoardSession::readBoardStatus()
+{
+    if(!canStart() || m_options.isFiveVolt){
+        return;
+    }
+    m_tasks.enqueue({READ, BOARD_STATUS, 0, 0});
     begin();
 }
 

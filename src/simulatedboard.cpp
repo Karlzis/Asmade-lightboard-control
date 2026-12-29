@@ -38,6 +38,13 @@ void SimulatedBoard::setFault(const Fault_e &fault)
     m_fault = fault;
 }
 
+void SimulatedBoard::setBoardStatus(const uint16_t &status)
+{
+    if(!m_isFiveVolt && status<=MAX_BOARD_STATUS){
+        m_boardStatus = status;
+    }
+}
+
 int32_t SimulatedBoard::store()
 {
     QSettings settings;
@@ -76,14 +83,16 @@ void SimulatedBoard::replyTemperature(const int32_t &address)
 }
 
 /*
- * 5V 模拟板提供固定电压和报警码，反馈随亮度设定与开关变化。
+ * 24V 模拟板仅提供 P17 状态字。5V 反馈随亮度设定与开关变化。
  * @address：已通过协议检查的诊断地址。
  * 无返回值。
  */
 void SimulatedBoard::replyDiagnostic(const int32_t &address)
 {
-    if(!m_isFiveVolt){
-        emit sigFailure("该板型不支持 5V 诊断");
+    const bool isBoardStatus = (address == BOARD_STATUS);
+
+    if(isBoardStatus == m_isFiveVolt){
+        emit sigFailure("该板型不支持此诊断地址");
         return;
     }
 
@@ -92,7 +101,9 @@ void SimulatedBoard::replyDiagnostic(const int32_t &address)
     uint32_t value = 0;
     DiagnosticFrame frame = {};
 
-    if(address == BUS_VOLTAGE){
+    if(isBoardStatus){
+        value = m_boardStatus;
+    }else if(address == BUS_VOLTAGE){
         value = busRaw;
     }else if(address == OUTPUT_VOLTAGE){
         value = outputMv;

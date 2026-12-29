@@ -22,6 +22,36 @@ int32_t checkResult(const bool &isExpected, const char *message)
     return 1;
 }
 
+int32_t checkBoardStatus()
+{
+    const Frame read = {0x03, 0x17, 0x00, 0x8E, 0x30};
+    const DiagnosticFrame max = {0x03, 0x17, 0x0F, 0xFF, 0xF5, 0xD4};
+    const DiagnosticFrame bad = {0x03, 0x17, 0x10, 0x00, 0xBD, 0xA4};
+    Frame request = {};
+    DiagnosticFrame reply = {};
+    uint32_t value = 0;
+    int32_t failures = 0;
+    auto code = buildFrame(WRITE_REGISTER, BOARD_STATUS, 0, request);
+
+    failures += checkResult(code==INVALID_COMMAND, "P17 is read-only");
+    code = buildFrame(READ_REGISTER, BOARD_STATUS, 0, request);
+    failures += checkResult(code==OK && request==read, "P17 request");
+    code = buildDiagnosticReply(BOARD_STATUS, MAX_BOARD_STATUS, reply);
+    failures += checkResult(code==OK && reply==max, "P17 reply");
+    code = parseResponse(max.data(), max.size(), request, value);
+    failures += checkResult(code==OK && value==4095, "12-bit P17");
+    code = parseResponse(bad.data(), bad.size(), request, value);
+    failures += checkResult(code==INVALID_DATA && value==4095, "P17 width");
+    code = buildDiagnosticReply(BOARD_STATUS, 4096, reply);
+    failures += checkResult(code==INVALID_DATA, "P17 overflow");
+    code = parseResponse(max.data(), FRAME_SIZE, request, value);
+    failures += checkResult(code==INVALID_LENGTH, "P17 truncated");
+    buildDiagnosticReply(BOARD_STATUS, 0, reply, true);
+    code = parseResponse(reply.data(), reply.size(), request, value, true);
+    failures += checkResult(code==OK && value==0, "P17 high CRC");
+    return failures;
+}
+
 int32_t checkDiagnostics()
 {
     const DiagnosticFrame bus = {0x03, 0x31, 0x09, 0x8C, 0x56, 0x5A};
@@ -157,5 +187,5 @@ int main()
     result = parseResponse(high.data(), SENSOR_FRAME_SIZE, sensor, value,
                            true);
     failures += checkResult(result==OK && value==300, "sensor high CRC");
-    return failures + checkDiagnostics();
+    return failures + checkDiagnostics() + checkBoardStatus();
 }

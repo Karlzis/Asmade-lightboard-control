@@ -26,10 +26,12 @@ enum Limit_e{
     SWITCH_ADDRESS = 0x09,
     SAVE_ADDRESS = 0x0A,
     ALARM_ADDRESS = 0x0C,
+    BOARD_STATUS = 0x17,
+    MAX_BOARD_STATUS = 0x0FFF,
     FIRST_FEEDBACK = 0x21,
     BUS_VOLTAGE = 0x31,
     OUTPUT_VOLTAGE = 0x32,
-    VOLTAGE_FRAME_SIZE = 6,
+    DIAGNOSTIC_FRAME_SIZE = 6,
     MAX_ALARM_CODE = 15,
     MAX_FEEDBACK = UINT8_MAX,
     MAX_VOLTAGE = UINT16_MAX,
@@ -54,7 +56,7 @@ enum Result_e{
 
 using Frame = std::array<uint8_t, FRAME_SIZE>;
 using SensorFrame = std::array<uint8_t, SENSOR_FRAME_SIZE>;
-using DiagnosticFrame = std::array<uint8_t, VOLTAGE_FRAME_SIZE>;
+using DiagnosticFrame = std::array<uint8_t, DIAGNOSTIC_FRAME_SIZE>;
 
 bool isSensor(const int32_t &address);
 bool isFeedback(const int32_t &address);

@@ -70,20 +70,22 @@ bool isFeedback(const int32_t &address)
 
 bool isDiagnostic(const int32_t &address)
 {
-    return address==ALARM_ADDRESS || address==BUS_VOLTAGE
-        || address==OUTPUT_VOLTAGE || isFeedback(address);
+    return address==BOARD_STATUS || address==ALARM_ADDRESS
+        || address==BUS_VOLTAGE || address==OUTPUT_VOLTAGE
+        || isFeedback(address);
 }
 
 int32_t responseSize(const int32_t &address)
 {
-    if(address==BUS_VOLTAGE || address==OUTPUT_VOLTAGE){
-        return VOLTAGE_FRAME_SIZE;
+    if(address==BUS_VOLTAGE || address==OUTPUT_VOLTAGE
+        || address==BOARD_STATUS){
+        return DIAGNOSTIC_FRAME_SIZE;
     }
     return isSensor(address) ? SENSOR_FRAME_SIZE : FRAME_SIZE;
 }
 
 /*
- * 按 5V 实板生成诊断回复。电压占两字节，报警码和反馈各占一字节。
+ * 生成诊断回复。24V 状态字和 5V 电压占两字节，5V 报警码和反馈各占一字节。
  * @address：只读诊断地址。
  * @reading：原始读数。
  * @frame：仅前 responseSize(address) 字节有效。
@@ -97,6 +99,7 @@ int32_t buildDiagnosticReply(const int32_t &address, const uint32_t &reading,
         return INVALID_ADDRESS;
     }
     if((address==ALARM_ADDRESS && reading>MAX_ALARM_CODE)
+        || (address==BOARD_STATUS && reading>MAX_BOARD_STATUS)
         || (isFeedback(address) && reading>MAX_FEEDBACK)
         || reading>MAX_VOLTAGE){
         return INVALID_DATA;
@@ -204,10 +207,15 @@ int32_t parseResponse(const uint8_t *data, const int32_t &size,
         return INVALID_CHECKSUM;
     }
 
-    value = 0;
+    uint32_t reading = 0;
+
     for(int32_t i = VALUE_INDEX; i < size - CRC_BYTES; ++i){
-        value = (value << BYTE_BITS) | data[i];
+        reading = (reading << BYTE_BITS) | data[i];
     }
+    if(request[ADDRESS_INDEX]==BOARD_STATUS && reading>MAX_BOARD_STATUS){
+        return INVALID_DATA;
+    }
+    value = reading;
     return OK;
 }
 

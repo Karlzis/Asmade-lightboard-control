@@ -10,6 +10,7 @@
 #include "diagnosticview.h"
 #include "panelstyle.h"
 #include "simulatedboard.h"
+#include "statusmonitor.h"
 
 #include <QComboBox>
 #include <QLabel>
@@ -54,6 +55,8 @@ ControlPanel::ControlPanel()
     side->addWidget(m_wigSampling, 4);
     m_wigDiagnosticInfo = createDiagnosticInfo();
     side->addWidget(m_wigDiagnosticInfo, 4);
+    m_wigStatus = new StatusMonitor(this);
+    side->addWidget(m_wigStatus->controls(), 4);
     row->addLayout(side);
     row->addWidget(createChannels(), 1);
     layout->addLayout(row, 1);
@@ -114,7 +117,7 @@ void ControlPanel::bindSession()
     });
     connect(&m_session, &BoardSession::sigBusy, this, [this](bool isBusy){
         updateControls();
-        if(isBusy && !m_isSampling){
+        if(isBusy && !m_isSampling && m_view!=STATUS){
             showStatus("正在通信…", false);
         }
     });
@@ -126,7 +129,23 @@ void ControlPanel::bindSession()
     });
     connect(&m_session, &BoardSession::sigDone, this, &ControlPanel::onDone);
     connect(&m_session, &BoardSession::sigDiagnostic,
-            m_wigDiagnostics, &DiagnosticView::onReading);
+            this, [this](int address, int value){
+        if(address == BOARD_STATUS){
+            m_wigStatus->onReading(value);
+        }else{
+            m_wigDiagnostics->onReading(address, value);
+        }
+    });
+    connect(m_wigStatus, &StatusMonitor::sigRead,
+            &m_session, &BoardSession::readBoardStatus);
+    connect(m_wigStatus, &StatusMonitor::sigActivity, this,
+            [this](bool isActive){
+        showStatus(isActive ? "每秒读取 P17" : "已暂停自动读取", false);
+    });
+    connect(m_wigStatus, &StatusMonitor::sigEvent, this,
+            [this](const QString &text, bool isAlert){
+        onTrace(isAlert ? "提醒" : "系统", text);
+    });
 }
 
 void ControlPanel::scanPorts()
@@ -134,6 +153,9 @@ void ControlPanel::scanPorts()
     const auto selection = m_cbPort->currentText();
 
     m_cbPort->clear();
+    if(!m_isConnected){
+        m_wigStatus->reset(m_isSimulated, false);
+    }
     if(m_isSimulated){
         m_cbPort->addItems({"COM3", "COM5", "COM8"});
         onTrace("系统", "可用模拟串口 COM3、COM5、COM8");
@@ -167,13 +189,16 @@ void ControlPanel::openDevice()
         return;
     }
     m_isConnected = true;
+    m_wigStatus->reset(m_isSimulated, true);
     m_unknown = (1 << SWITCH_ADDRESS) - 1;
     onTrace("系统", QString("已连接 %1 %2 · %3 · 115200 bps")
             .arg(model, m_isSimulated ? "模拟控制板" : "实板", port));
     const BoardOptions_t simulation{m_isFiveVolt};
 
     m_session.start(m_isSimulated ? simulation : m_options, m_view==LIGHTING);
-    if(m_view == TEMPERATURE){
+    if(m_view == STATUS){
+        m_wigStatus->setMonitoring(true);
+    }else if(m_view == TEMPERATURE){
         startSampling();
     }else if(m_view == DIAGNOSTICS){
         showStatus("点击读取诊断，获取本次数据", false);
@@ -183,6 +208,8 @@ void ControlPanel::openDevice()
 void ControlPanel::openSimulation(const QString &port)
 {
     m_board = new SimulatedBoard(m_isFiveVolt, port, this);
+    connect(m_wigStatus, &StatusMonitor::sigSimulation,
+            m_board, &SimulatedBoard::setBoardStatus);
     connect(&m_session, &BoardSession::sigSend,
             m_board, &SimulatedBoard::onSend);
     connect(m_board, &SimulatedBoard::sigBytes,
@@ -198,6 +225,7 @@ void ControlPanel::closeDevice()
     }
     m_isSaving = false;
     m_isConnected = false;
+    m_wigStatus->reset(m_isSimulated, false);
     stopSampling();
     resetDiagnostics();
     m_session.stop();
@@ -208,18 +236,23 @@ void ControlPanel::closeDevice()
 }
 
 /*
- * 切出温度页时停止轮询。诊断页仅响应手动读取，不自动读取灯光。
+ * 仅在对应板型和页面轮询温度或状态。5V 诊断页仅响应手动读取。
  * @view：要显示的页面。
  * 无返回值。
  */
 void ControlPanel::showView(const View_e &view)
 {
-    if(view==m_view || !m_isFiveVolt
+    const bool isFiveOnly = (view==TEMPERATURE || view==DIAGNOSTICS);
+
+    if(view==m_view || (isFiveOnly && !m_isFiveVolt)
+        || (view==STATUS && m_isFiveVolt)
         || (m_session.isBusy() && m_view!=TEMPERATURE)){
         updateControls();
         return;
     }
-    if(m_view == TEMPERATURE){
+    if(m_view == STATUS){
+        m_wigStatus->setMonitoring(false);
+    }else if(m_view == TEMPERATURE){
         stopSampling();
     }else if(m_view == DIAGNOSTICS){
         resetDiagnostics();
@@ -227,6 +260,8 @@ void ControlPanel::showView(const View_e &view)
     m_view = view;
     if(!m_isConnected){
         showStatus("请连接设备", false);
+    }else if(view == STATUS){
+        m_wigStatus->setMonitoring(true);
     }else if(view == TEMPERATURE){
         startSampling();
     }else if(view == DIAGNOSTICS){
@@ -280,10 +315,16 @@ void ControlPanel::updateControls()
     const bool isLighting = (m_view == LIGHTING);
     const bool isMonitoring = (m_view == TEMPERATURE);
     const bool isDiagnostic = (m_view == DIAGNOSTICS);
+    const bool isStatus = (m_view == STATUS);
     const bool canNavigate = !m_session.isBusy() || isMonitoring;
 
-    m_wigLightTitle->setVisible(!m_isFiveVolt);
-    m_pbLighting->setVisible(m_isFiveVolt);
+    m_pbStatus->setVisible(!m_isFiveVolt);
+    m_pbStatus->setChecked(isStatus);
+    m_pbStatus->setEnabled(canNavigate);
+    m_pbStatusRead->setVisible(isStatus);
+    m_pbStatusRead->setEnabled(isStatus && isReady);
+    m_wigStatus->setVisible(isStatus);
+    m_wigStatus->controls()->setVisible(isStatus);
     m_pbMonitoring->setVisible(m_isFiveVolt);
     m_pbDiagnostics->setVisible(m_isFiveVolt);
     m_pbLighting->setChecked(isLighting);
@@ -347,6 +388,9 @@ void ControlPanel::onValue(int address, int value)
 
 void ControlPanel::onDone(const QStringList &errors)
 {
+    if(m_view == STATUS){
+        return;
+    }
     if(m_view == DIAGNOSTICS){
         finishDiagnostics(errors);
         return;
@@ -390,7 +434,7 @@ void ControlPanel::onTrace(const QString &type, const QString &message,
     const auto hex  = QString::fromLatin1(bytes.toHex(' ').toUpper());
     const auto color = type == "接收" ? "#168361"
                      : type == "发送" ? "#c05e22"
-                     : type == "错误" ? "#c53519" : "#536378";
+                     : (type=="错误" || type=="提醒") ? "#c53519" : "#536378";
 
     m_teLog->append(QString("<span style='color:#74869b'>%1</span>"
                             "　<b style='color:%2'>%3</b>　%4　"
@@ -415,6 +459,9 @@ void ControlPanel::showHelp()
         "5V 设备诊断按次读取电压、报警码和八路反馈。"
         "输入电压按原始值除以 100 估算，输出电压按毫伏换算。"
         "通道反馈显示原始值，报警码含义待确认。\n\n"
+        "24V 状态监测页每秒只读 P17。离开页面后停止监测。"
+        "实板需按厂家定义配置完整报警码，断开后清除。"
+        "模拟码仅供演示，软件无法切断电源。\n\n"
         "开关不改变亮度。确认全部通道后可点击保存参数。"
         "如遇未确认状态，请查看通信日志并重新读取全部。\n\n"
         "点击模拟模式可在 CH3 下一次写入时模拟超时或 CRC 错误。");

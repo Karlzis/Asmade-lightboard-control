@@ -9,6 +9,7 @@
 #include "controlpanel.h"
 #include "diagnosticview.h"
 #include "simulatedboard.h"
+#include "statusmonitor.h"
 
 #include <QButtonGroup>
 #include <QComboBox>
@@ -66,7 +67,6 @@ QFrame *rule(const bool &isVertical = false)
 enum Icon_e{
     PLUG,
     BOLT,
-    FADERS,
     THERMOMETER,
     TERMINAL
 };
@@ -104,12 +104,6 @@ QWidget *heading(const Icon_e &icon, const QString &title)
         painter.drawLine(9, 7, 9, 15);
         painter.drawLine(15, 4, 18, 4);
         painter.drawLine(15, 8, 17, 8);
-    }else if(icon == FADERS){
-        painter.setBrush(Qt::white);
-        for(int32_t x : {3, 10, 17}){
-            painter.drawLine(x, 2, x, 18);
-            painter.drawEllipse(QPoint(x, x == 10 ? 7 : 12), 2, 2);
-        }
     }else{
         painter.drawRoundedRect(1, 3, 18, 14, 3, 3);
         painter.drawLine(5, 7, 8, 10);
@@ -378,12 +372,12 @@ QWidget *ControlPanel::createChannels()
     layout->setContentsMargins(1, 1, 1, 1);
     layout->setSpacing(0);
     title->setContentsMargins(16, 9, 16, 9);
-    m_wigLightTitle = heading(FADERS, "通道调光");
-    title->addWidget(m_wigLightTitle);
     m_pbLighting = button("通道调光", "pbLighting");
     m_pbMonitoring = button("温度监控", "pbMonitoring");
     m_pbDiagnostics = button("设备诊断", "pbDiagnostics");
-    for(auto *pb : {m_pbLighting, m_pbMonitoring, m_pbDiagnostics}){
+    m_pbStatus = button("状态监测", "pbStatus");
+    for(auto *pb : {m_pbLighting, m_pbMonitoring, m_pbDiagnostics,
+                    m_pbStatus}){
         pb->setCheckable(true);
         pb->setFixedWidth(108);
         title->addWidget(pb);
@@ -396,6 +390,9 @@ QWidget *ControlPanel::createChannels()
     });
     connect(m_pbDiagnostics, &QPushButton::clicked, this, [this](){
         showView(DIAGNOSTICS);
+    });
+    connect(m_pbStatus, &QPushButton::clicked, this, [this](){
+        showView(STATUS);
     });
     m_lblStatus = label("");
     m_lblStatus->setAlignment(Qt::AlignCenter);
@@ -417,6 +414,11 @@ QWidget *ControlPanel::createChannels()
     title->addWidget(m_pbDiagnose);
     connect(m_pbDiagnose, &QPushButton::clicked,
             this, &ControlPanel::onReadDiagnostics);
+    m_pbStatusRead = button("↻  立即读取", "pbStatusRead");
+    m_pbStatusRead->setFixedWidth(108);
+    title->addWidget(m_pbStatusRead);
+    connect(m_pbStatusRead, &QPushButton::clicked,
+            &m_session, &BoardSession::readBoardStatus);
     layout->addLayout(title);
     layout->addWidget(rule());
     m_wigChannels = new QWidget;
@@ -443,6 +445,7 @@ QWidget *ControlPanel::createChannels()
     layout->addWidget(m_wigTemperature, 1);
     m_wigDiagnostics = new DiagnosticView(frm);
     layout->addWidget(m_wigDiagnostics, 1);
+    layout->addWidget(m_wigStatus, 1);
     return frm;
 }
 

@@ -24,7 +24,7 @@ target_link_libraries(simulated_board PUBLIC lightboard_protocol Qt5::Core)
 add_library(control_panel STATIC
     src/channelstrip.cpp src/controlpanel.cpp src/panellayout.cpp
     src/serialconnection.cpp src/temperatureview.cpp src/temperaturemode.cpp
-    src/diagnosticview.cpp)
+    src/diagnosticview.cpp src/statusmonitor.cpp)
 target_link_libraries(control_panel PUBLIC
     board_session simulated_board Qt5::Widgets Qt5::SerialPort)
 add_executable(AsmadeLightboard WIN32 src/main.cpp)

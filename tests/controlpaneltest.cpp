@@ -8,11 +8,13 @@
 
 #include "controlpanel.h"
 #include "diagnosticview.h"
+#include "statusmonitor.h"
 
 #include <QtTest>
 #include <QAction>
 #include <QComboBox>
 #include <QDialog>
+#include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
@@ -20,6 +22,7 @@
 #include <QSerialPort>
 #include <QSlider>
 #include <QSpinBox>
+#include <QTableWidget>
 #include <QTextEdit>
 
 class ControlPanelTest : public QObject
@@ -32,6 +35,8 @@ private slots:
     void onModeChange();
     void onTemperatureMode();
     void onDiagnostics();
+    void onStatusMonitor();
+    void onStatusCodes();
     void onBusVoltage();
     void onDiagnosticErrors();
     void onRawValues();
@@ -301,6 +306,141 @@ void ControlPanelTest::onDiagnostics()
     panel.findChild<QPushButton *>("pbFull")->click();
     QTRY_VERIFY(pbRead->isEnabled());
     QVERIFY(!pbDiag->isVisible() && !pbOnce->isVisible());
+}
+
+void ControlPanelTest::onStatusMonitor()
+{
+    ControlPanel panel;
+    auto *pbStatus = panel.findChild<QPushButton *>("pbStatus");
+    auto *pbPause = panel.findChild<QPushButton *>("pbStatusPause");
+    auto *pbRead = panel.findChild<QPushButton *>("pbStatusRead");
+    auto *pbLink = panel.findChild<QPushButton *>("pbConnect");
+    auto *cbDemo = panel.findChild<QComboBox *>("cbStatusScenario");
+    auto *lblEvent = panel.findChild<QLabel *>("lblStatusEvent");
+    auto *lblWord = panel.findChild<QLabel *>("lblValueP17");
+    auto *twList = panel.findChild<QTableWidget *>("twStatusHistory");
+    auto *teLog = panel.findChild<QTextEdit *>();
+    auto *saBody = panel.findChild<QScrollArea *>();
+
+    panel.setAttribute(Qt::WA_DontShowOnScreen);
+    panel.resize(1366, 768);
+    panel.show();
+    QTRY_VERIFY(pbStatus->isEnabled());
+    teLog->clear();
+    pbStatus->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QVERIFY(pbRead->isVisible() && cbDemo->isVisible());
+    QCOMPARE(lblEvent->text(), QString("模拟  ·  无报警"));
+    QCOMPARE(twList->rowCount(), 1);
+    QVERIFY(teLog->toPlainText().contains("03 17 00 8E 30"));
+    QTRY_VERIFY(teLog->toPlainText().count("发送") >= 2);
+    QTRY_VERIFY(pbRead->isEnabled());
+    QCOMPARE(twList->rowCount(), 1);
+    cbDemo->setCurrentIndex(1);
+    emit cbDemo->activated(1);
+    QTRY_VERIFY(lblEvent->text().contains("欠压报警"));
+    QVERIFY(lblWord->text().contains("0x001"));
+    QCOMPARE(twList->item(0, 3)->text(), QString("0"));
+    QCOMPARE(saBody->horizontalScrollBar()->maximum(), 0);
+    QCOMPARE(saBody->verticalScrollBar()->maximum(), 0);
+    if(qEnvironmentVariableIsSet("ASMADE_CAPTURE")){
+        QVERIFY(panel.grab().save("status-demo.png"));
+    }
+    cbDemo->setCurrentIndex(2);
+    emit cbDemo->activated(2);
+    QTRY_VERIFY(lblEvent->text().contains("过压报警"));
+    cbDemo->setCurrentIndex(3);
+    emit cbDemo->activated(3);
+    QTRY_VERIFY(lblEvent->text().contains("过电流报警"));
+    cbDemo->setCurrentIndex(0);
+    emit cbDemo->activated(0);
+    QTRY_VERIFY(lblEvent->text().contains("无报警"));
+    QCOMPARE(twList->rowCount(), 5);
+    QVERIFY(!teLog->toPlainText().contains("写入"));
+    pbPause->click();
+    teLog->clear();
+    QTest::qWait(1150);
+    QVERIFY(teLog->toPlainText().isEmpty());
+    pbRead->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QCOMPARE(teLog->toPlainText().count("发送"), 1);
+    pbPause->click();
+    pbLink->click();
+    QVERIFY(!pbRead->isEnabled() && !cbDemo->isEnabled());
+    QCOMPARE(twList->rowCount(), 0);
+    QVERIFY(!lblWord->text().contains("0x"));
+    teLog->clear();
+    pbLink->click();
+    QTRY_VERIFY(pbRead->isEnabled());
+    QCOMPARE(teLog->toPlainText().count("发送"), 1);
+    panel.findChild<QPushButton *>("pbLighting")->click();
+    QTRY_VERIFY(panel.findChild<QPushButton *>("pbRead")->isEnabled());
+    teLog->clear();
+    QTest::qWait(1150);
+    QVERIFY(teLog->toPlainText().isEmpty());
+    panel.findChild<QPushButton *>("pbFive")->click();
+    QVERIFY(!pbStatus->isVisible() && !pbRead->isVisible());
+}
+
+void ControlPanelTest::onStatusCodes()
+{
+    StatusMonitor view(nullptr);
+    auto *pbCodes = view.findChild<QPushButton *>("pbStatusCodes");
+    auto *cbDemo = view.findChild<QComboBox *>("cbStatusScenario");
+    auto *lblEvent = view.findChild<QLabel *>("lblStatusEvent");
+    auto *lblWord = view.findChild<QLabel *>("lblValueP17");
+    auto *twList = view.findChild<QTableWidget *>("twStatusHistory");
+
+    view.reset(false, true);
+    QVERIFY(cbDemo->isHidden());
+    view.onReading(-1);
+    QCOMPARE(lblEvent->text(), QString("读取失败"));
+    view.onReading(0);
+    QCOMPARE(lblEvent->text(), QString("状态码待确认"));
+    auto *lblHint = view.findChild<QLabel *>("lblStatusDetail");
+
+    QVERIFY(lblHint->text().contains("尚未设置报警码"));
+    view.onReading(1);
+    QCOMPARE(lblEvent->text(), QString("状态变化"));
+    view.onReading(1);
+    QCOMPARE(twList->rowCount(), 3);
+    QTimer::singleShot(0, &view, [](){
+        auto *dlg = QApplication::activeModalWidget();
+        auto *sbLow = dlg->findChild<QSpinBox *>("sbAlarm0");
+        auto *sbHigh = dlg->findChild<QSpinBox *>("sbAlarm1");
+        auto *box = dlg->findChild<QDialogButtonBox *>();
+        auto *pbApply = box->button(QDialogButtonBox::Ok);
+
+        sbLow->setValue(25);
+        sbHigh->setValue(25);
+        pbApply->click();
+        QVERIFY(dlg->isVisible());
+        sbHigh->setValue(0xA55);
+        pbApply->click();
+    });
+    pbCodes->click();
+    view.onReading(25);
+    QCOMPARE(lblEvent->text(), QString("母线欠压报警"));
+    QVERIFY(lblHint->text().contains("2 个完整码"));
+    view.onReading(0xA55);
+    QCOMPARE(lblEvent->text(), QString("母线过压报警"));
+    view.onReading(-1);
+    QCOMPARE(lblEvent->text(), QString("读取失败"));
+    QVERIFY(!lblWord->text().contains("0x"));
+    view.onReading(0xA55);
+    QCOMPARE(lblEvent->text(), QString("母线过压报警"));
+    view.onReading(0xA54);
+    QCOMPARE(lblEvent->text(), QString("状态变化"));
+    for(int32_t i = 1; i <= 55; ++i){
+        view.onReading(i);
+    }
+    QCOMPARE(twList->rowCount(), 50);
+    view.reset(false, false);
+    view.onReading(25);
+    QCOMPARE(twList->rowCount(), 0);
+    view.reset(false, true);
+    view.onReading(25);
+    QCOMPARE(lblEvent->text(), QString("状态码待确认"));
 }
 
 void ControlPanelTest::onBusVoltage()

@@ -20,6 +20,7 @@ class QTextEdit;
 class QSerialPort;
 class SimulatedBoard;
 class DiagnosticView;
+class StatusMonitor;
 
 class ControlPanel : public QWidget
 {
@@ -32,7 +33,8 @@ private:
     enum View_e{
         LIGHTING,
         TEMPERATURE,
-        DIAGNOSTICS
+        DIAGNOSTICS,
+        STATUS
     };
 
     QWidget *createHeader();
@@ -83,7 +85,9 @@ private:
     SensorValues m_readings;
     TemperatureView *m_wigTemperature;
     QWidget *m_wigSampling;
-    QWidget *m_wigLightTitle;
+    StatusMonitor *m_wigStatus;
+    QPushButton *m_pbStatus;
+    QPushButton *m_pbStatusRead;
     QPushButton *m_pbLighting;
     QPushButton *m_pbMonitoring;
     QPushButton *m_pbSample;

@@ -114,7 +114,7 @@ void DiagnosticView::clear()
 }
 
 /*
- * 输入电压保留原始读数。仅输出电压按参数表标注的毫伏换算。
+ * 输入电压按样机实测比例估算，输出电压按参数表的毫伏单位换算。
  * @address：诊断寄存器地址。
  * @value：本轮原始读数，负数代表读取失败。
  * 无返回值。
@@ -141,8 +141,10 @@ void DiagnosticView::onReading(int address, int value)
         text = QString::number(value);
         detail = "0x" + hexText(value, 2);
     }else if(address == BUS_VOLTAGE){
-        text = QString::number(value);
-        detail = "原始值 0x" + hexText(value, 4) + "  ·  单位待确认";
+        constexpr double voltsPerCount = 0.01;
+
+        text = QString("%1 V").arg(value * voltsPerCount, 0, 'f', 2);
+        detail = QString("原始值 %1  ·  0x%2").arg(value).arg(hexText(value, 4));
     }else{
         constexpr double voltsPerMv = 0.001;
 

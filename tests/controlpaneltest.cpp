@@ -32,6 +32,7 @@ private slots:
     void onModeChange();
     void onTemperatureMode();
     void onDiagnostics();
+    void onBusVoltage();
     void onDiagnosticErrors();
     void onRawValues();
     void onOpenSensors();
@@ -262,9 +263,9 @@ void ControlPanelTest::onDiagnostics()
     pbOnce->click();
     QVERIFY(!pbOnce->isEnabled() && !pbLight->isEnabled());
     QTRY_VERIFY(pbOnce->isEnabled());
-    QCOMPARE(lblBus->text(), QString("2444"));
-    QVERIFY(lblRaw->text().contains("0x098C"));
-    QVERIFY(lblRaw->text().contains("单位待确认"));
+    QCOMPARE(lblBus->text(), QString("24.44 V"));
+    QCOMPARE(lblRaw->text(), QString("原始值 2444  ·  0x098C"));
+    QVERIFY(teLog->toPlainText().contains("输入电压 P31 · 2444"));
     QCOMPARE(lblOut->text(), QString("5.580 V"));
     QCOMPARE(lblAlarm->text(), QString("0x00"));
     QCOMPARE(lblCount->text(), QString("11 / 11 项"));
@@ -302,16 +303,35 @@ void ControlPanelTest::onDiagnostics()
     QVERIFY(!pbDiag->isVisible() && !pbOnce->isVisible());
 }
 
+void ControlPanelTest::onBusVoltage()
+{
+    DiagnosticView view(nullptr);
+    auto *lblBus = view.findChild<QLabel *>("lblValueP31");
+    auto *lblRaw = view.findChild<QLabel *>("lblDetailP31");
+
+    view.onReading(0x31, 2044);
+    QCOMPARE(lblBus->text(), QString("20.44 V"));
+    QCOMPARE(lblRaw->text(), QString("原始值 2044  ·  0x07FC"));
+    view.onReading(0x31, 2040);
+    QCOMPARE(lblBus->text(), QString("20.40 V"));
+    view.onReading(0x31, 0);
+    QCOMPARE(lblBus->text(), QString("0.00 V"));
+    QCOMPARE(lblRaw->text(), QString("原始值 0  ·  0x0000"));
+    view.onReading(0x31, 65535);
+    QCOMPARE(lblBus->text(), QString("655.35 V"));
+    QCOMPARE(lblRaw->text(), QString("原始值 65535  ·  0xFFFF"));
+    view.onReading(0x31, -1);
+    QCOMPARE(lblBus->text(), QString("—"));
+    QCOMPARE(lblRaw->text(), QString("读取失败"));
+}
+
 void ControlPanelTest::onDiagnosticErrors()
 {
     DiagnosticView view(nullptr);
     auto *lblLevel = view.findChild<QLabel *>("lblValueP21");
     auto *lblCode = view.findChild<QLabel *>("lblDetailP0C");
 
-    view.onReading(0x31, 2444);
     view.onReading(0x32, 5730);
-    QCOMPARE(view.findChild<QLabel *>("lblValueP31")->text(),
-             QString("2444"));
     QCOMPARE(view.findChild<QLabel *>("lblValueP32")->text(),
              QString("5.730 V"));
     QCOMPARE(view.findChild<QLabel *>("lblDetailP32")->text(),

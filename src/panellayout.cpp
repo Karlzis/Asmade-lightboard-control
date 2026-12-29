@@ -345,7 +345,7 @@ QWidget *ControlPanel::createDiagnosticInfo()
     auto *layout  = new QVBoxLayout(frm);
     auto *time    = new QHBoxLayout;
     auto *count   = new QHBoxLayout;
-    auto *lblHint = label("输入电压和反馈保留原始值。\n"
+    auto *lblHint = label("输入电压按原始值 ÷ 100 估算。\n"
                           "输出电压按毫伏换算。");
 
     layout->setContentsMargins(16, 14, 16, 14);

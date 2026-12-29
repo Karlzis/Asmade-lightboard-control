@@ -1,6 +1,6 @@
 /**
  * @file src/statusmonitor.h
- * @brief 功能：声明 24V 板 P17 只读监测、状态变化与报警提示。
+ * @brief 功能：声明 24V 板 P17 只读监测、电压估算与报警提示。
  * @author Codex
  * @date 2026-12-29
  * CopyRight (C) Asmade
@@ -9,6 +9,7 @@
 #ifndef STATUSMONITOR_H
 #define STATUSMONITOR_H
 
+#include <QString>
 #include <QTimer>
 #include <QWidget>
 #include <array>
@@ -49,20 +50,24 @@ private:
 
     using Codes = std::array<int32_t, ALARM_COUNT>;
 
+    struct Event_t{
+        QString name;
+        bool isAlert;
+    };
+
     void createControls();
     void createSummary();
     void createHistory();
+    void onRequestReading();
     void onConfigure();
-    void render(const int32_t &value, const QString &event,
-                const bool &isAlert);
-    void addEvent(const QString &time, const QString &event,
-                  const int32_t &value, const bool &isAlert);
-    QString describe(const int32_t &value) const;
+    void render(const int32_t &value, const Event_t &event);
+    void addEvent(const QString &time, const Event_t &event,
+                  const int32_t &value);
+    Event_t describe(const int32_t &value) const;
 
     QTimer m_timer;
     bool m_isSimulated = false;
     bool m_isConnected = false;
-    int32_t m_reference = UNSET;
     int32_t m_last = NO_SAMPLE;
     int32_t m_previous = UNSET;
     Codes m_codes = {};
@@ -71,6 +76,7 @@ private:
     QPushButton *m_pbConfigure;
     QPushButton *m_pbPause;
     QFrame *m_frmBanner;
+    QLabel *m_lblVoltage;
     QLabel *m_lblEvent;
     QLabel *m_lblDetail;
     QLabel *m_lblWord;

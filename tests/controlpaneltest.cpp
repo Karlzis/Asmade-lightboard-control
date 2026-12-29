@@ -36,6 +36,7 @@ private slots:
     void onTemperatureMode();
     void onDiagnostics();
     void onStatusMonitor();
+    void onStatusVoltage();
     void onStatusCodes();
     void onBusVoltage();
     void onDiagnosticErrors();
@@ -317,6 +318,7 @@ void ControlPanelTest::onStatusMonitor()
     auto *pbLink = panel.findChild<QPushButton *>("pbConnect");
     auto *cbDemo = panel.findChild<QComboBox *>("cbStatusScenario");
     auto *lblEvent = panel.findChild<QLabel *>("lblStatusEvent");
+    auto *lblVoltage = panel.findChild<QLabel *>("lblVoltageP17");
     auto *lblWord = panel.findChild<QLabel *>("lblValueP17");
     auto *twList = panel.findChild<QTableWidget *>("twStatusHistory");
     auto *teLog = panel.findChild<QTextEdit *>();
@@ -331,16 +333,23 @@ void ControlPanelTest::onStatusMonitor()
     QTRY_VERIFY(pbRead->isEnabled());
     QVERIFY(pbRead->isVisible() && cbDemo->isVisible());
     QCOMPARE(lblEvent->text(), QString("模拟  ·  无报警"));
+    QCOMPARE(lblVoltage->text(), QString("24.00 V"));
+    QCOMPARE(twList->item(0, 2)->text(), lblVoltage->text());
     QCOMPARE(twList->rowCount(), 1);
     QVERIFY(teLog->toPlainText().contains("03 17 00 8E 30"));
     QTRY_VERIFY(teLog->toPlainText().count("发送") >= 2);
     QTRY_VERIFY(pbRead->isEnabled());
     QCOMPARE(twList->rowCount(), 1);
+    if(qEnvironmentVariableIsSet("ASMADE_CAPTURE")){
+        QVERIFY(panel.grab().save("status-voltage.png"));
+    }
     cbDemo->setCurrentIndex(1);
     emit cbDemo->activated(1);
     QTRY_VERIFY(lblEvent->text().contains("欠压报警"));
     QVERIFY(lblWord->text().contains("0x001"));
-    QCOMPARE(twList->item(0, 3)->text(), QString("0"));
+    QCOMPARE(lblVoltage->text(), QString("—"));
+    QCOMPARE(twList->item(0, 2)->text(), lblVoltage->text());
+    QCOMPARE(twList->item(0, 4)->text(), QString("11, 9, 8, 6, 0"));
     QCOMPARE(saBody->horizontalScrollBar()->maximum(), 0);
     QCOMPARE(saBody->verticalScrollBar()->maximum(), 0);
     if(qEnvironmentVariableIsSet("ASMADE_CAPTURE")){
@@ -355,6 +364,7 @@ void ControlPanelTest::onStatusMonitor()
     cbDemo->setCurrentIndex(0);
     emit cbDemo->activated(0);
     QTRY_VERIFY(lblEvent->text().contains("无报警"));
+    QCOMPARE(lblVoltage->text(), QString("24.00 V"));
     QCOMPARE(twList->rowCount(), 5);
     QVERIFY(!teLog->toPlainText().contains("写入"));
     pbPause->click();
@@ -369,6 +379,7 @@ void ControlPanelTest::onStatusMonitor()
     QVERIFY(!pbRead->isEnabled() && !cbDemo->isEnabled());
     QCOMPARE(twList->rowCount(), 0);
     QVERIFY(!lblWord->text().contains("0x"));
+    QCOMPARE(lblVoltage->text(), QString("—"));
     teLog->clear();
     pbLink->click();
     QTRY_VERIFY(pbRead->isEnabled());
@@ -382,6 +393,42 @@ void ControlPanelTest::onStatusMonitor()
     QVERIFY(!pbStatus->isVisible() && !pbRead->isVisible());
 }
 
+void ControlPanelTest::onStatusVoltage()
+{
+    StatusMonitor view(nullptr);
+    auto *lblVoltage = view.findChild<QLabel *>("lblVoltageP17");
+    auto *lblWord = view.findChild<QLabel *>("lblValueP17");
+    auto *twList = view.findChild<QTableWidget *>("twStatusHistory");
+    QSignalSpy events(&view, &StatusMonitor::sigEvent);
+
+    view.reset(false, true);
+    QCOMPARE(lblVoltage->text(), QString("—"));
+    view.onReading(2839);
+    QCOMPARE(lblVoltage->text(), QString("23.66 V"));
+    view.onReading(1685);
+    QCOMPARE(lblVoltage->text(), QString("14.04 V"));
+    QCOMPARE(twList->item(0, 4)->text(), QString("11, 10, 8, 7, 1"));
+    view.onReading(2895);
+    QCOMPARE(lblVoltage->text(), QString("24.13 V"));
+    view.onReading(1798);
+    QCOMPARE(lblVoltage->text(), QString("14.98 V"));
+    QVERIFY(lblWord->text().contains("0x706  /  1798"));
+    QCOMPARE(twList->item(0, 2)->text(), lblVoltage->text());
+    QCOMPARE(twList->item(0, 3)->text(), QString("0x706"));
+    view.onReading(0);
+    QCOMPARE(lblVoltage->text(), QString("0.00 V"));
+    view.onReading(4095);
+    QCOMPARE(lblVoltage->text(), QString("34.13 V"));
+    QCOMPARE(events.size(), 1);
+    QVERIFY(!events.last().at(1).toBool());
+    view.onReading(-1);
+    QCOMPARE(lblVoltage->text(), QString("—"));
+    QVERIFY(events.last().at(1).toBool());
+    view.onReading(2900);
+    QCOMPARE(lblVoltage->text(), QString("24.17 V"));
+    QVERIFY(!events.last().at(1).toBool());
+}
+
 void ControlPanelTest::onStatusCodes()
 {
     StatusMonitor view(nullptr);
@@ -390,18 +437,20 @@ void ControlPanelTest::onStatusCodes()
     auto *lblEvent = view.findChild<QLabel *>("lblStatusEvent");
     auto *lblWord = view.findChild<QLabel *>("lblValueP17");
     auto *twList = view.findChild<QTableWidget *>("twStatusHistory");
+    auto *lblVoltage = view.findChild<QLabel *>("lblVoltageP17");
+    QSignalSpy events(&view, &StatusMonitor::sigEvent);
 
     view.reset(false, true);
     QVERIFY(cbDemo->isHidden());
     view.onReading(-1);
     QCOMPARE(lblEvent->text(), QString("读取失败"));
     view.onReading(0);
-    QCOMPARE(lblEvent->text(), QString("状态码待确认"));
+    QCOMPARE(lblEvent->text(), QString("报警状态未知"));
     auto *lblHint = view.findChild<QLabel *>("lblStatusDetail");
 
-    QVERIFY(lblHint->text().contains("尚未设置报警码"));
+    QVERIFY(lblHint->text().contains("未设电压报警阈值"));
     view.onReading(1);
-    QCOMPARE(lblEvent->text(), QString("状态变化"));
+    QCOMPARE(lblEvent->text(), QString("报警状态未知"));
     view.onReading(1);
     QCOMPARE(twList->rowCount(), 3);
     QTimer::singleShot(0, &view, [](){
@@ -421,7 +470,8 @@ void ControlPanelTest::onStatusCodes()
     pbCodes->click();
     view.onReading(25);
     QCOMPARE(lblEvent->text(), QString("母线欠压报警"));
-    QVERIFY(lblHint->text().contains("2 个完整码"));
+    QCOMPARE(lblVoltage->text(), QString("—"));
+    QVERIFY(events.last().at(1).toBool());
     view.onReading(0xA55);
     QCOMPARE(lblEvent->text(), QString("母线过压报警"));
     view.onReading(-1);
@@ -430,7 +480,10 @@ void ControlPanelTest::onStatusCodes()
     view.onReading(0xA55);
     QCOMPARE(lblEvent->text(), QString("母线过压报警"));
     view.onReading(0xA54);
-    QCOMPARE(lblEvent->text(), QString("状态变化"));
+    QCOMPARE(lblEvent->text(), QString("报警状态未知"));
+    QVERIFY(lblHint->text().contains("2 个完整码"));
+    QVERIFY(!events.last().at(1).toBool());
+    QCOMPARE(lblVoltage->text(), QString("22.03 V"));
     for(int32_t i = 1; i <= 55; ++i){
         view.onReading(i);
     }
@@ -440,7 +493,8 @@ void ControlPanelTest::onStatusCodes()
     QCOMPARE(twList->rowCount(), 0);
     view.reset(false, true);
     view.onReading(25);
-    QCOMPARE(lblEvent->text(), QString("状态码待确认"));
+    QCOMPARE(lblEvent->text(), QString("报警状态未知"));
+    QCOMPARE(lblVoltage->text(), QString("0.21 V"));
 }
 
 void ControlPanelTest::onBusVoltage()
